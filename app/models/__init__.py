@@ -11,6 +11,7 @@ from app.models.chat import (
 )
 from app.models.evidence import Evidence
 from app.models.subscription import Subscription
+from app.models.county import CountyFilingInfo
 
 __all__ = [
     'User',
@@ -22,4 +23,5 @@ __all__ = [
     'ConversationTemplate',
     'Evidence',
     'Subscription',
+    'CountyFilingInfo',
 ]

@@ -3,7 +3,8 @@ County filing info endpoints — county-specific filing rules for the checklist.
 
 Data lives in the county_filing_info table (seeded at startup, verified via
 SQL — see docs/COUNTY_RULES.md). 404 means "county not supported yet"; the
-frontend falls back to its generic checklist.
+frontend falls back to its generic checklist. Local rules are independent:
+/{county_name}/local-rules always returns 200 with only verified rules.
 """
 from typing import List, Optional
 
@@ -14,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_db, get_current_user
 from app.models.county import CountyFilingInfo
+from app.models.local_rule import CountyLocalRule
 from app.models.user import User
 
 router = APIRouter()
@@ -104,6 +106,47 @@ def _serialize_county(row: CountyFilingInfo) -> dict:
             "verified": row.verified,
             "last_reviewed": row.last_reviewed.isoformat() if row.last_reviewed else None,
         },
+    }
+
+
+class LocalRuleOut(BaseModel):
+    rule_number: str
+    title: str
+    source_url: str
+    effective_date: Optional[str] = None
+
+
+class LocalRulesListOut(BaseModel):
+    rules: List[LocalRuleOut]
+
+
+# Declared before "/{county_name}" so the specific path wins route matching
+@router.get("/{county_name}/local-rules", response_model=LocalRulesListOut)
+async def list_county_local_rules(
+    county_name: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(CountyLocalRule)
+        .where(
+            func.lower(CountyLocalRule.county_name) == county_name.strip().lower(),
+            CountyLocalRule.verified.is_(True),
+        )
+        .order_by(CountyLocalRule.rule_number)
+    )
+    return {
+        "rules": [
+            {
+                "rule_number": rule.rule_number,
+                "title": rule.title,
+                "source_url": rule.source_url,
+                "effective_date": (
+                    rule.effective_date.isoformat() if rule.effective_date else None
+                ),
+            }
+            for rule in result.scalars().all()
+        ]
     }
 
 

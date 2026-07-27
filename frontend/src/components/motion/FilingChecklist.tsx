@@ -8,6 +8,7 @@ import { CountyFilingInfo } from '../../services/county';
 import { ChecklistItem } from './ChecklistItem';
 import { GenericFilingChecklist } from './GenericFilingChecklist';
 import { LocalRulesSection } from './LocalRulesSection';
+import { ProcessTimeline } from './ProcessTimeline';
 
 interface FilingChecklistProps {
   county: string;
@@ -89,6 +90,8 @@ export const FilingChecklist: React.FC<FilingChecklistProps> = ({ county, county
       </div>
 
       <LocalRulesSection county={county} countyInfo={countyInfo} />
+
+      <ProcessTimeline county={county} process={countyInfo.process} />
 
       {/* Filing Requirements */}
       <div className="mb-6 p-4 bg-primary-50 rounded border border-primary-200">

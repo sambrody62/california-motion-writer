@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'react';
 import { profileAPI } from '../../services/api';
-import { countyAPI, CountyFilingInfo } from '../../services/county';
+import { countyAPI, CountyFilingInfo, LocalRule } from '../../services/county';
 
 /**
  * Loads the user's county from their profile, then the county's filing info
  * from the backend. Both loads are non-blocking: any failure (no profile,
  * unsupported county 404, network error) leaves countyInfo null and the
- * checklist falls back to its generic version.
+ * checklist falls back to its generic version. Verified local rules load
+ * after the filing info; any failure leaves them empty.
  */
-export function useCountyFilingInfo(): { county: string; countyInfo: CountyFilingInfo | null } {
+export function useCountyFilingInfo(): {
+  county: string;
+  countyInfo: CountyFilingInfo | null;
+  localRules: LocalRule[];
+} {
   const [county, setCounty] = useState('');
   const [countyInfo, setCountyInfo] = useState<CountyFilingInfo | null>(null);
+  const [localRules, setLocalRules] = useState<LocalRule[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -38,6 +44,15 @@ export function useCountyFilingInfo(): { county: string; countyInfo: CountyFilin
         }
       } catch {
         // Unsupported county or network failure — generic checklist
+        return;
+      }
+      try {
+        const rules = await countyAPI.getLocalRules(profileCounty);
+        if (!cancelled && Array.isArray(rules)) {
+          setLocalRules(rules);
+        }
+      } catch {
+        // Verified rules are optional — checklist renders without them
       }
     };
 
@@ -47,5 +62,5 @@ export function useCountyFilingInfo(): { county: string; countyInfo: CountyFilin
     };
   }, []);
 
-  return { county, countyInfo };
+  return { county, countyInfo, localRules };
 }

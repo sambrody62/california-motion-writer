@@ -40,10 +40,12 @@ jest.mock('../../services/api', () => ({
 }));
 
 const mockGetFilingInfo = jest.fn();
+const mockGetLocalRules = jest.fn();
 
 jest.mock('../../services/county', () => ({
   countyAPI: {
     getFilingInfo: (...args: any[]) => mockGetFilingInfo(...args),
+    getLocalRules: (...args: any[]) => mockGetLocalRules(...args),
   },
 }));
 
@@ -107,6 +109,7 @@ describe('MotionPreview', () => {
     mockGeneratePDFSync.mockResolvedValue(new ArrayBuffer(100));
     mockGetProfile.mockRejectedValue(new Error('No profile'));
     mockGetFilingInfo.mockRejectedValue({ response: { status: 404 } });
+    mockGetLocalRules.mockRejectedValue({ response: { status: 404 } });
   });
 
   test('renders motion preview with case info', async () => {
@@ -316,6 +319,27 @@ describe('MotionPreview', () => {
     expect(
       screen.getByText(/San Diego Superior Court - Family Court Division/i)
     ).toBeInTheDocument();
+  });
+
+  test('shows verified local rules in the checklist when they load', async () => {
+    mockGetProfile.mockResolvedValue({ county: 'San Diego' });
+    mockGetFilingInfo.mockResolvedValue(sanDiegoInfo);
+    mockGetLocalRules.mockResolvedValue([
+      { rule_number: '5.1.2', title: 'Family law filings', source_url: 'https://x', effective_date: null },
+      { rule_number: '5.2', title: 'Hearing scheduling', source_url: 'https://y', effective_date: null },
+    ]);
+
+    renderWithRouter(<MotionPreview />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Smith v. Smith')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Download PDF/i })[0]);
+
+    await waitFor(() => {
+      expect(screen.getByText('Family law local rules (2)')).toBeInTheDocument();
+    });
   });
 
   test('falls back to the generic checklist when the county fetch fails', async () => {

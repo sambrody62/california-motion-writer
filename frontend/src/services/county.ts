@@ -14,6 +14,13 @@ export interface ProcessStep {
   sources: string[];
 }
 
+export interface LocalRule {
+  rule_number: string;
+  title: string;
+  source_url: string;
+  effective_date: string | null;
+}
+
 export interface CountyFilingInfo {
   name: string;
   courthouse: Courthouse;
@@ -37,5 +44,9 @@ export const countyAPI = {
   getFilingInfo: async (county: string): Promise<CountyFilingInfo> => {
     const response = await api.get(`/counties/${encodeURIComponent(county)}`);
     return response.data;
+  },
+  getLocalRules: async (county: string): Promise<LocalRule[]> => {
+    const response = await api.get(`/counties/${encodeURIComponent(county)}/local-rules`);
+    return response.data.rules;
   },
 };

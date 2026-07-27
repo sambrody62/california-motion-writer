@@ -26,4 +26,21 @@ describe('countyAPI', () => {
       response: { status: 404 },
     });
   });
+
+  test('getLocalRules GETs /counties/{name}/local-rules URL-encoded and unwraps rules', async () => {
+    const rules = [
+      {
+        rule_number: '5.1.2',
+        title: 'Family law filings',
+        source_url: 'https://www.sdcourt.ca.gov/rules/5.1.2',
+        effective_date: '2026-01-01',
+      },
+    ];
+    mockAxios.get.mockResolvedValueOnce({ data: { rules } });
+
+    const result = await countyAPI.getLocalRules('San Diego');
+
+    expect(mockAxios.get).toHaveBeenCalledWith('/counties/San%20Diego/local-rules');
+    expect(result).toEqual(rules);
+  });
 });

@@ -45,7 +45,7 @@ export const MotionPreview: React.FC = () => {
   const [motion, setMotion] = useState<Motion | null>(null);
   const [drafts, setDrafts] = useState<MotionDraft[]>([]);
   const [evidenceCount, setEvidenceCount] = useState(0);
-  const { county, countyInfo } = useCountyFilingInfo();
+  const { county, countyInfo, localRules } = useCountyFilingInfo();
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [pdfDownloaded, setPdfDownloaded] = useState(false);
@@ -169,7 +169,7 @@ export const MotionPreview: React.FC = () => {
 
         {/* Filing checklist — shown once the user has their PDF in hand */}
         {pdfDownloaded && (
-          <FilingChecklist county={county} motionType={motion?.motion_type || ''} countyInfo={countyInfo} />
+          <FilingChecklist county={county} motionType={motion?.motion_type || ''} countyInfo={countyInfo} localRules={localRules} />
         )}
 
         {/* Evidence & Exhibits section */}

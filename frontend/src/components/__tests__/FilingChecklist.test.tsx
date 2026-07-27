@@ -147,6 +147,46 @@ describe('FilingChecklist', () => {
         screen.getByText(/Review the San Diego County local rules for family law/i)
       ).toBeInTheDocument();
     });
+
+    test('lists verified local rules in a collapsible block with source links', () => {
+      const localRules = [
+        {
+          rule_number: '5.1.2',
+          title: 'Family law filings',
+          source_url: 'https://www.sdcourt.ca.gov/rules/5.1.2',
+          effective_date: '2026-01-01',
+        },
+        {
+          rule_number: '5.2',
+          title: 'Hearing scheduling',
+          source_url: 'https://www.sdcourt.ca.gov/rules/5.2',
+          effective_date: null,
+        },
+      ];
+      render(
+        <FilingChecklist
+          county="San Diego"
+          motionType="RFO"
+          countyInfo={sanDiegoInfo}
+          localRules={localRules}
+        />
+      );
+
+      expect(screen.getByText('Family law local rules (2)')).toBeInTheDocument();
+      const link = screen.getByRole('link', { name: /Local Rule 5\.1\.2 — Family law filings/ });
+      expect(link).toHaveAttribute('href', 'https://www.sdcourt.ca.gov/rules/5.1.2');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(
+        screen.getByRole('link', { name: /Local Rule 5\.2 — Hearing scheduling/ })
+      ).toBeInTheDocument();
+    });
+
+    test('hides the local rules block when there are no verified rules', () => {
+      render(<FilingChecklist county="San Diego" motionType="RFO" countyInfo={sanDiegoInfo} />);
+
+      expect(screen.queryByText(/Family law local rules/)).not.toBeInTheDocument();
+    });
   });
 
   describe('Los Angeles County', () => {

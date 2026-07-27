@@ -4,7 +4,7 @@
  * fetched from the backend; when unavailable, falls back to a generic checklist.
  */
 import React, { useState } from 'react';
-import { CountyFilingInfo } from '../../services/county';
+import { CountyFilingInfo, LocalRule } from '../../services/county';
 import { ChecklistItem } from './ChecklistItem';
 import { GenericFilingChecklist } from './GenericFilingChecklist';
 import { LocalRulesSection } from './LocalRulesSection';
@@ -14,9 +14,14 @@ interface FilingChecklistProps {
   county: string;
   motionType: string;
   countyInfo: CountyFilingInfo | null;
+  localRules?: LocalRule[];
 }
 
-export const FilingChecklist: React.FC<FilingChecklistProps> = ({ county, countyInfo }) => {
+export const FilingChecklist: React.FC<FilingChecklistProps> = ({
+  county,
+  countyInfo,
+  localRules = [],
+}) => {
   const [checkedItems, setCheckedItems] = useState<Set<number>>(new Set());
 
   const toggleItem = (index: number) => {
@@ -89,7 +94,7 @@ export const FilingChecklist: React.FC<FilingChecklistProps> = ({ county, county
         )}
       </div>
 
-      <LocalRulesSection county={county} countyInfo={countyInfo} />
+      <LocalRulesSection county={county} countyInfo={countyInfo} localRules={localRules} />
 
       <ProcessTimeline county={county} process={countyInfo.process} />
 

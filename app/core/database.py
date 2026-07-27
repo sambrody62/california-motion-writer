@@ -163,6 +163,9 @@ async def init_db():
     # create_all is idempotent (checkfirst) — required for first boot against
     # a fresh Supabase database; no Alembic in this project
     await db.create_tables()
+    # Local import avoids app.services -> app.core circularity at module load
+    from app.services.county_seed import seed_county_filing_info
+    await seed_county_filing_info(db.async_session)
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
     """Dependency to get database session"""

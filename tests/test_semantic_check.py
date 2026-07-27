@@ -76,6 +76,40 @@ async def test_maps_findings_to_needs_review_corrections(monkeypatch):
     assert "violationDates: 2026-06-20" in prompt
 
 
+async def test_verified_rules_section_listed_after_intake_data(monkeypatch):
+    backend = _real_backend(monkeypatch, _findings_json([]))
+    rules = [
+        {"rule_number": "5.14", "title": "Ex Parte Applications"},
+        {"rule_number": "12.3", "title": "Family Law Motions"},
+    ]
+
+    await semantic_check_service.check_text(TEXT, INTAKE, CONTEXT, verified_rules=rules)
+
+    prompt, _operation = backend.generate.await_args.args
+    section = (
+        "VERIFIED LOCAL RULES (also permitted — citations of these rules "
+        "by number are NOT unsupported claims):\n"
+        "Local Rule 5.14 (Ex Parte Applications)\n"
+        "Local Rule 12.3 (Family Law Motions)"
+    )
+    assert section in prompt
+    assert prompt.index("INTAKE DATA") < prompt.index("VERIFIED LOCAL RULES")
+    assert prompt.index("VERIFIED LOCAL RULES") < prompt.index("GENERATED DOCUMENT:")
+
+
+async def test_prompt_byte_identical_without_verified_rules(monkeypatch):
+    backend = _real_backend(monkeypatch, _findings_json([]))
+
+    async def prompt_for(**kwargs) -> str:
+        await semantic_check_service.check_text(TEXT, INTAKE, CONTEXT, **kwargs)
+        return backend.generate.await_args.args[0]
+
+    baseline = await prompt_for()
+    assert "VERIFIED LOCAL RULES" not in baseline
+    assert await prompt_for(verified_rules=None) == baseline
+    assert await prompt_for(verified_rules=[]) == baseline
+
+
 async def test_long_claims_truncated_to_120_chars(monkeypatch):
     _real_backend(
         monkeypatch, _findings_json([{"claim": "x" * 200, "reason": "Not supported."}])

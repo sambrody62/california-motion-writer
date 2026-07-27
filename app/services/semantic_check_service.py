@@ -9,7 +9,7 @@ error or timeout returns [] so motion processing is never blocked.
 """
 import asyncio
 import logging
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from app.services.fact_gate.types import iter_scalars
 from app.services.llm_json import parse_llm_json
@@ -35,11 +35,12 @@ async def check_text(
     generated_text: str,
     intake_values: Dict[str, Any],
     context: Dict[str, Any],
+    verified_rules: Optional[List[Dict[str, str]]] = None,
 ) -> List[Dict[str, Any]]:
     """Adversarial review of generated text; correction dicts, [] on any failure."""
     try:
         return await asyncio.wait_for(
-            _run_check(generated_text, intake_values, context),
+            _run_check(generated_text, intake_values, context, verified_rules),
             timeout=TIMEOUT_SECONDS,
         )
     except Exception as exc:  # fail-open: the checker must never block processing
@@ -51,6 +52,7 @@ async def _run_check(
     generated_text: str,
     intake_values: Dict[str, Any],
     context: Dict[str, Any],
+    verified_rules: Optional[List[Dict[str, str]]] = None,
 ) -> List[Dict[str, Any]]:
     # Resolved at call time, not import time: test_e2e_regressions reloads
     # app.services.llm_service mid-suite, so a bound import could go stale.
@@ -58,7 +60,7 @@ async def _run_check(
 
     if llm.USE_MOCK_LLM or llm.llm_service.claude_backend is None:
         return []  # honest no-op — never fabricate review results
-    prompt = _build_prompt(generated_text, intake_values, context)
+    prompt = _build_prompt(generated_text, intake_values, context, verified_rules)
     raw, _tokens, _model = await llm.llm_service.claude_backend.generate(
         prompt, "semantic_check"
     )
@@ -69,6 +71,7 @@ def _build_prompt(
     generated_text: str,
     intake_values: Dict[str, Any],
     context: Dict[str, Any],
+    verified_rules: Optional[List[Dict[str, str]]] = None,
 ) -> str:
     lines = [
         f"{key}: {value}"
@@ -80,9 +83,24 @@ def _build_prompt(
     return (
         "INTAKE DATA (the only permitted source of facts):\n"
         f"{facts}\n\n"
+        f"{_rules_section(verified_rules)}"
         "GENERATED DOCUMENT:\n"
         f"{generated_text}\n\n"
         f"{_INSTRUCTIONS}"
+    )
+
+
+def _rules_section(verified_rules: Optional[List[Dict[str, str]]]) -> str:
+    if not verified_rules:
+        return ""  # omit entirely so prompts without rules are unchanged
+    listing = "\n".join(
+        f"Local Rule {rule['rule_number']} ({rule['title']})"
+        for rule in verified_rules
+    )
+    return (
+        "VERIFIED LOCAL RULES (also permitted — citations of these rules "
+        "by number are NOT unsupported claims):\n"
+        f"{listing}\n\n"
     )
 
 

@@ -34,6 +34,22 @@ import logging
 
 logger = logging.getLogger(__name__)
 
+# Static tail of the RFO rewrite prompt (byte-exact — regression-tested)
+_RFO_PROMPT_TAIL = """Style Guidelines:
+- Use active voice
+- Short, clear sentences (max 25 words when possible)
+- One point per paragraph
+- Chronological order for facts
+- Legal conclusions must follow factual basis
+
+REDLINES (Never Include):
+- Legal advice or strategy
+- Speculation about other party's motives
+- Inflammatory or emotional language
+- Unsubstantiated claims
+- References to settlement discussions
+- Hearsay without proper foundation"""
+
 class LLMService:
     def __init__(self):
         # Load prompts
@@ -135,6 +151,41 @@ IMPORTANT CONSTRAINTS:
 - Maintain consistency with user-provided facts
 - Never fabricate facts or evidence"""
     
+    def _verified_rules_block(self, context: Dict[str, Any]) -> str:
+        """County rules the model may cite, newline-framed ('' when none)."""
+        rules = context.get("verified_local_rules") or []
+        if not rules:
+            return ""
+        header = (
+            f"VERIFIED LOCAL RULES for {context.get('county', 'California')} County "
+            "— the ONLY local rules you may cite, by exact rule number:"
+        )
+        lines = [
+            f"Local Rule {rule['rule_number']} ({rule['title']}): {rule['text'][:600]}"
+            for rule in rules
+        ]
+        return "\n" + "\n".join([header] + lines) + "\n"
+
+    def _citation_instruction(self, context: Dict[str, Any]) -> str:
+        """Instruction 5 text; loosened only when verified rules are present."""
+        if not context.get("verified_local_rules"):
+            return (
+                "Do NOT cite any statute, rule of court, case, or courthouse "
+                "address. Do NOT reference other forms or filing fees."
+            )
+        return (
+            "Do NOT cite any statute, case, or courthouse address. The verified "
+            "local rules listed above MAY be cited by their exact rule number "
+            "when directly relevant; no other rule of court may be cited. "
+            "Do NOT reference other forms or filing fees."
+        )
+
+    def _mediation_line(self, context: Dict[str, Any]) -> str:
+        model = context.get("mediation_model")
+        if not model:
+            return ""
+        return f"\n- Custody Mediation Model: {model} (county-verified)"
+
     def _build_rfo_prompt(
         self,
         section_name: str,
@@ -148,7 +199,7 @@ Context:
 - Motion Type: Request for Order (FL-300)
 - Section: {section_name}
 - Party Role: {context.get('party_role', 'Petitioner')}
-- County: {context.get('county', 'California')}
+- County: {context.get('county', 'California')}{self._mediation_line(context)}
 
 User's Draft Input:
 {user_input}
@@ -160,32 +211,18 @@ Supporting Facts:
 - Changed Circumstances: {context.get('changed_circumstances', 'As described')}
 
 {build_fact_anchor(context)}
-
+{self._verified_rules_block(context)}
 Instructions:
 1. Rewrite in formal court language appropriate for California family court
 2. Organize into clear, numbered paragraphs
 3. Start each factual assertion with specific dates when possible
 4. Use "Petitioner/Respondent" not "I/me" (except in declarations)
-5. Do NOT cite any statute, rule of court, case, or courthouse address. Do NOT reference other forms or filing fees.
+5. {self._citation_instruction(context)}
 6. Maintain professional, neutral tone
 7. Focus on best interests of children (if applicable)
 8. Keep concise and clear
 
-Style Guidelines:
-- Use active voice
-- Short, clear sentences (max 25 words when possible)
-- One point per paragraph
-- Chronological order for facts
-- Legal conclusions must follow factual basis
-
-REDLINES (Never Include):
-- Legal advice or strategy
-- Speculation about other party's motives
-- Inflammatory or emotional language
-- Unsubstantiated claims
-- References to settlement discussions
-- Hearsay without proper foundation"""
-        
+""" + _RFO_PROMPT_TAIL
         return prompt
     
     def _build_declaration_prompt(self, user_narrative: str, declarant_name: str) -> str:

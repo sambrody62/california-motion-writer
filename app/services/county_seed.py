@@ -183,7 +183,8 @@ COUNTY_SEED_DATA = [
         "Orange County Superior Court - Family Court Division",
         "700 Civic Center Drive West, Santa Ana, CA 92701",
         "https://www.occourts.org",
-        "recommending",
+        # OC local rule 703: "Mediations are confidential."
+        "confidential",
     ),
     _county(
         "Riverside",

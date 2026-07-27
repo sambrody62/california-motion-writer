@@ -51,7 +51,13 @@ async def test_seed_inserts_five_counties(session_maker):
     assert "recommend" in fcs_steps[0]["description"].lower()
     assert all(step["sources"] for step in sd.process_steps)
 
+    # Confirmed from local rules: LASC rule 5.19 and OC rule 703 both state
+    # mediations are confidential; SD 5.11.2, Riverside 5155, Sacramento 5.17
+    # are recommending
     assert counties["Los Angeles"].mediation_model == "confidential"
+    assert counties["Orange"].mediation_model == "confidential"
+    assert counties["Riverside"].mediation_model == "recommending"
+    assert counties["Sacramento"].mediation_model == "recommending"
 
 
 @pytest.mark.asyncio

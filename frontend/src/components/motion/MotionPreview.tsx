@@ -175,7 +175,7 @@ export const MotionPreview: React.FC = () => {
 
         {/* Filing checklist — shown once the user has their PDF in hand */}
         {pdfDownloaded && (
-          <FilingChecklist county={county} motionType={motion?.motion_type || ''} />
+          <FilingChecklist county={county} motionType={motion?.motion_type || ''} countyInfo={null} />
         )}
 
         {/* Evidence & Exhibits section */}

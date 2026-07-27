@@ -33,6 +33,7 @@ from app.models.chat import ChatSession, ChatMessage
 from app.models.evidence import Evidence
 from app.models.subscription import Subscription
 from app.models.county import CountyFilingInfo
+from app.models.local_rule import CountyLocalRule
 
 from app.api.v1.endpoints.auth import get_password_hash
 

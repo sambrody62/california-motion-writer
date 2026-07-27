@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { motionAPI, documentAPI, evidenceAPI, profileAPI } from '../../services/api';
+import { motionAPI, documentAPI, evidenceAPI } from '../../services/api';
 import { DocumentTextIcon, ArrowDownTrayIcon, PencilIcon } from '@heroicons/react/20/solid';
 import { format } from 'date-fns';
 import { MotionPreviewBanners, FactCheck } from './MotionPreviewBanners';
 import { MotionPreviewDeclaration } from './MotionPreviewDeclaration';
 import { FilingChecklist } from './FilingChecklist';
+import { useCountyFilingInfo } from './useCountyFilingInfo';
 import { downloadBlob } from '../../utils/downloadBlob';
 import { isPaywallError } from '../../services/billing';
 import { PaywallModal } from '../billing/PaywallModal';
@@ -44,7 +45,7 @@ export const MotionPreview: React.FC = () => {
   const [motion, setMotion] = useState<Motion | null>(null);
   const [drafts, setDrafts] = useState<MotionDraft[]>([]);
   const [evidenceCount, setEvidenceCount] = useState(0);
-  const [county, setCounty] = useState('');
+  const { county, countyInfo } = useCountyFilingInfo();
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [pdfDownloaded, setPdfDownloaded] = useState(false);
@@ -74,13 +75,6 @@ export const MotionPreview: React.FC = () => {
         setEvidenceCount(Array.isArray(evidenceItems) ? evidenceItems.length : 0);
       } catch {
         setEvidenceCount(0);
-      }
-      // Load county for the filing checklist — non-blocking
-      try {
-        const profile = await profileAPI.get();
-        setCounty(profile?.county || '');
-      } catch {
-        setCounty('');
       }
     } catch (error) {
       console.error('Failed to load motion:', error);
@@ -175,7 +169,7 @@ export const MotionPreview: React.FC = () => {
 
         {/* Filing checklist — shown once the user has their PDF in hand */}
         {pdfDownloaded && (
-          <FilingChecklist county={county} motionType={motion?.motion_type || ''} countyInfo={null} />
+          <FilingChecklist county={county} motionType={motion?.motion_type || ''} countyInfo={countyInfo} />
         )}
 
         {/* Evidence & Exhibits section */}

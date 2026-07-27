@@ -39,6 +39,32 @@ jest.mock('../../services/api', () => ({
   },
 }));
 
+const mockGetFilingInfo = jest.fn();
+
+jest.mock('../../services/county', () => ({
+  countyAPI: {
+    getFilingInfo: (...args: any[]) => mockGetFilingInfo(...args),
+  },
+}));
+
+const sanDiegoInfo = {
+  name: 'San Diego',
+  courthouse: {
+    name: 'San Diego Superior Court - Family Court Division (Central Division)',
+    address: '1100 Union Street, San Diego, CA 92101',
+  },
+  additional_courthouses: [],
+  filing_fee: { amount: 60, currency: 'USD', disclaimer: 'Verify with your local court.' },
+  fee_waiver_form: 'FW-001',
+  copies_required: { original: 1, copies: 2 },
+  service_deadline: 'Serve at least 16 court days before the hearing.',
+  court_website: 'https://www.sdcourt.ca.gov',
+  local_rules: { url: null, note: 'Check the Local Rules section.' },
+  e_filing: { note: 'Check e-filing requirements.' },
+  process: { mediation_model: 'recommending', steps: [], verified: false },
+  verification: { verified: false, last_reviewed: null },
+};
+
 const createObjectURLMock = jest.fn(() => 'blob:mock-url');
 const revokeObjectURLMock = jest.fn();
 
@@ -80,6 +106,7 @@ describe('MotionPreview', () => {
     mockGetDrafts.mockResolvedValue(mockDrafts);
     mockGeneratePDFSync.mockResolvedValue(new ArrayBuffer(100));
     mockGetProfile.mockRejectedValue(new Error('No profile'));
+    mockGetFilingInfo.mockRejectedValue({ response: { status: 404 } });
   });
 
   test('renders motion preview with case info', async () => {
@@ -265,6 +292,46 @@ describe('MotionPreview', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: /filing checklist/i })).toBeInTheDocument();
+    });
+  });
+
+  test('shows county-specific checklist when county info loads', async () => {
+    mockGetProfile.mockResolvedValue({ county: 'San Diego' });
+    mockGetFilingInfo.mockResolvedValue(sanDiegoInfo);
+
+    renderWithRouter(<MotionPreview />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Smith v. Smith')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Download PDF/i })[0]);
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: /San Diego County Filing Checklist/i })
+      ).toBeInTheDocument();
+    });
+    expect(mockGetFilingInfo).toHaveBeenCalledWith('San Diego');
+    expect(
+      screen.getByText(/San Diego Superior Court - Family Court Division/i)
+    ).toBeInTheDocument();
+  });
+
+  test('falls back to the generic checklist when the county fetch fails', async () => {
+    mockGetProfile.mockResolvedValue({ county: 'Alpine' });
+    mockGetFilingInfo.mockRejectedValue({ response: { status: 404 } });
+
+    renderWithRouter(<MotionPreview />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Smith v. Smith')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Download PDF/i })[0]);
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Generic Filing Checklist/i })).toBeInTheDocument();
     });
   });
 });

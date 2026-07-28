@@ -163,15 +163,19 @@ export const GuidedIntake: React.FC<GuidedIntakeProps> = ({ onComplete }) => {
   const onSubmit = async (data: any) => {
     try {
       setSaveError(null);
+      // handleSubmit passes the ENTIRE retained store — other steps' fields
+      // and re-registered blanks. Persist only this step's own answers so a
+      // draft row can never overwrite another step's data (draft poisoning)
+      const stepIds = new Set(visibleQuestions.map((question) => question.id));
+      const stepAnswers = omitBlank(
+        Object.fromEntries(Object.entries(data).filter(([key]) => stepIds.has(key)))
+      );
       await motionAPI.saveDraft(motionId!, {
         step_number: currentStep,
         step_name: stepData?.step_name || `step_${currentStep}`,
-        question_data: data,
+        question_data: stepAnswers,
       });
-      // handleSubmit passes the ENTIRE retained store, including blanks the
-      // previous step's fields re-registered — filter them or they overwrite
-      // the real answers and poison every later step's condition context
-      setAllAnswers({ ...allAnswers, ...omitBlank(data) });
+      setAllAnswers({ ...allAnswers, ...stepAnswers });
 
       if (currentStep < totalSteps) {
         setCurrentStep(currentStep + 1);

@@ -120,6 +120,20 @@ describe('MotionPreview paywall', () => {
     });
   });
 
+  test('dismissing the paywall leaves a persistent banner that reopens it', async () => {
+    mockGeneratePDFSync.mockRejectedValue({ response: { status: 402 } });
+
+    render(<BrowserRouter><MotionPreview /></BrowserRouter>);
+    await clickDownload();
+
+    fireEvent.click(await screen.findByRole('button', { name: /not now/i }));
+
+    expect(await screen.findByText(/subscription is needed/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /subscribe to continue/i }));
+    expect(await screen.findByText(/60-day money-back guarantee/i)).toBeInTheDocument();
+  });
+
   test('non-402 failures keep the generic error without the modal', async () => {
     mockGeneratePDFSync.mockRejectedValue(new Error('boom'));
 

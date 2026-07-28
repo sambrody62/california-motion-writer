@@ -120,6 +120,19 @@ describe('GuidedIntake paywall', () => {
     });
   });
 
+  test('dismissing the paywall leaves a persistent banner that reopens it', async () => {
+    mockProcessWithLLM.mockRejectedValue({ response: { status: 402 } });
+    renderWithRouter();
+    await submitFinalStep();
+
+    fireEvent.click(await screen.findByRole('button', { name: /not now/i }));
+
+    expect(await screen.findByText(/subscription is needed/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /subscribe to continue/i }));
+    expect(await screen.findByText(/60-day money-back guarantee/i)).toBeInTheDocument();
+  });
+
   test('non-402 errors keep the llmFailed fallback to preview', async () => {
     mockProcessWithLLM.mockRejectedValue(new Error('llm exploded'));
     renderWithRouter();

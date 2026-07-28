@@ -7,6 +7,7 @@ keyword-topic overlap (rules_ingest.tag_topics). Fails open — any retrieval
 error returns [] so drafting never breaks on rules lookup.
 """
 import asyncio
+import json
 import logging
 import math
 import os
@@ -15,6 +16,7 @@ from typing import List, Optional
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.county import CountyFilingInfo
 from app.models.local_rule import CountyLocalRule
 from app.services.rules_ingest import tag_topics
 
@@ -86,3 +88,51 @@ async def retrieve_rules(
     except Exception:
         logger.exception("Local-rules retrieval failed; returning no rules")
         return []
+
+
+def _intake_text(draft_data: List[dict]) -> str:
+    parts = []
+    for draft in draft_data:
+        for value in (draft.get("question_data") or {}).values():
+            parts.append(json.dumps(value) if isinstance(value, (dict, list)) else str(value))
+    return " ".join(parts)
+
+
+async def verified_mediation_model(db: AsyncSession, county: str) -> Optional[str]:
+    """The county's mediation model, only once its process steps are human-verified."""
+    try:
+        result = await db.execute(
+            select(CountyFilingInfo).where(
+                func.lower(CountyFilingInfo.county_name) == county.strip().lower()
+            )
+        )
+        row = result.scalar_one_or_none()
+        return row.mediation_model if row and row.process_steps_verified else None
+    except Exception:
+        logger.exception("Mediation-model lookup failed; omitting from prompt")
+        return None
+
+
+async def drafting_rules_context(db: AsyncSession, county: str, draft_data: List[dict]) -> dict:
+    """Everything the drafting pipeline needs from verified county data.
+
+    prompt_context carries keys only when there is verified content, so an
+    empty county leaves the prompt, gate, and checker byte-identical to the
+    pre-rules pipeline.
+    """
+    rules = await retrieve_rules(db, county, _intake_text(draft_data))
+    prompt_context = {}
+    if rules:
+        prompt_context["verified_local_rules"] = [
+            {"rule_number": r.rule_number, "title": r.title, "text": r.text} for r in rules
+        ]
+    mediation = await verified_mediation_model(db, county)
+    if mediation:
+        prompt_context["mediation_model"] = mediation
+    return {
+        "prompt_context": prompt_context,
+        "allowlist": {r.rule_number: r.title for r in rules},
+        "checker_rules": [
+            {"rule_number": r.rule_number, "title": r.title} for r in rules
+        ] or None,
+    }

@@ -525,7 +525,11 @@ The following California best interests factors support this request:
             "party_name": profile_data.get("party_name", ""),
             "other_party_name": profile_data.get("other_party_name", "")
         }
-        
+        # County-verified extras — keys appear only when verified content exists
+        for key in ("verified_local_rules", "mediation_model"):
+            if profile_data.get(key):
+                context[key] = profile_data[key]
+
         # Process each draft section
         for draft in all_drafts:
             # Stop paying for sections nobody is waiting on (finding L18)

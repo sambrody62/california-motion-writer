@@ -74,6 +74,24 @@ describe('BillingSuccess', () => {
     expect(await screen.findByText(/taking longer than expected/i)).toBeInTheDocument();
   });
 
+  test('activation spinner is announced to screen readers', () => {
+    mockVerifySession.mockReturnValue(new Promise(() => {}));
+
+    renderSuccess();
+
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
+  });
+
+  test('error state offers a real support link', async () => {
+    mockVerifySession.mockRejectedValue(new Error('stripe hiccup'));
+    mockGetStatus.mockResolvedValue({ status: 'incomplete', is_entitled: false });
+
+    renderSuccess();
+
+    const link = await screen.findByRole('link', { name: /contact support/i });
+    expect(link).toHaveAttribute('href', 'mailto:support@familycourthelper.com');
+  });
+
   test('continue navigates to return_to', async () => {
     mockVerifySession.mockResolvedValue({ status: 'active', is_entitled: true });
 
@@ -85,7 +103,19 @@ describe('BillingSuccess', () => {
 });
 
 describe('BillingCanceled', () => {
-  test('states nothing was charged with a way back', () => {
+  test('offers a way back to the motion when return context exists', () => {
+    mockSearchParams = new URLSearchParams('return_to=/motion/1/preview');
+    render(<BrowserRouter><BillingCanceled /></BrowserRouter>);
+
+    expect(screen.getByText(/nothing was charged/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /back to your motion/i })).toHaveAttribute(
+      'href',
+      '/motion/1/preview'
+    );
+  });
+
+  test('falls back to dashboard without return context', () => {
+    mockSearchParams = new URLSearchParams('');
     render(<BrowserRouter><BillingCanceled /></BrowserRouter>);
 
     expect(screen.getByText(/nothing was charged/i)).toBeInTheDocument();

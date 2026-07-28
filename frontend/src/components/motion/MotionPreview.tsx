@@ -10,6 +10,7 @@ import { useCountyFilingInfo } from './useCountyFilingInfo';
 import { downloadBlob } from '../../utils/downloadBlob';
 import { isPaywallError } from '../../services/billing';
 import { PaywallModal } from '../billing/PaywallModal';
+import { PaywallBanner } from '../billing/PaywallBanner';
 
 interface MotionDraft {
   step_number: number;
@@ -51,6 +52,8 @@ export const MotionPreview: React.FC = () => {
   const [pdfDownloaded, setPdfDownloaded] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const [showPaywall, setShowPaywall] = useState(false);
+  // Once the paywall has fired, a dismissal must leave a visible way back (C-4)
+  const [paywallSeen, setPaywallSeen] = useState(false);
 
   const llmFailed = locationState?.llmFailed === true;
   const hasLLMContent = drafts.some((draft) => !!draft.llm_output);
@@ -96,6 +99,7 @@ export const MotionPreview: React.FC = () => {
     } catch (error) {
       if (isPaywallError(error)) {
         setShowPaywall(true);
+        setPaywallSeen(true);
         return;
       }
       console.error('Failed to generate PDF:', error);
@@ -157,6 +161,10 @@ export const MotionPreview: React.FC = () => {
             </div>
           </div>
         </div>
+
+        {paywallSeen && !showPaywall && (
+          <PaywallBanner onSubscribe={() => setShowPaywall(true)} />
+        )}
 
         <MotionPreviewBanners
           llmFailed={llmFailed}

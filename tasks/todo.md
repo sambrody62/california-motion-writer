@@ -425,6 +425,14 @@ GET /api/v1/counties/{county_name}; 404 → generic checklist fallback.
   writes Vertex text-embedding-004 vectors.
 - Everything ships dark: retrieval/LLM/UI surface only verified rows; flip
   via SQL UPDATE with last_reviewed. Full workflow in docs/COUNTY_RULES.md.
+- 2026-07-28: wiring commit landed (retrieve_rules → prompt context, gate
+  allowlist, checker permitted source; b609bf8). Local E2E verified against a
+  fresh SQLite DB with mock LLM: seed idempotent across restarts (5 counties /
+  158 rules, no duplicates); Alpine → 404 generic fallback; San Diego dark
+  pre-flip, then timeline (process.verified=true) + local-rules list surfacing
+  rule 5.5.4 after SQL flip; /llm/process-motion kept the cited verified
+  Local Rule 5.5.4 and stripped invented Local Rule 99.9 (1 correction).
+  Suites: backend 654 passed / 3 xfailed, frontend 302 passed.
 
 Open items:
 - [ ] Attorney review to flip verified flags (county_filing_info +

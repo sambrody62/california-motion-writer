@@ -67,3 +67,10 @@
   `./venv/bin/python -m pytest tests/ -q` allowed; targeted single-file pytest denied).
   When an agent reports blanket Bash denial, check whether the exact approved invocation
   still works before assuming total loss.
+- **2026-07-27, website v1 rejected wholesale.** The design panel's "warm-institutional"
+  direction (paper/ink/blue, government-adjacent) read as cold and impersonal to the owner.
+  Their actual taste: Russell Brunson (story-driven direct response) x YNAB (rounded,
+  friendly) x Hello Divorce (warm consumer legal) — cream/peach/coral/teal, Fraunces,
+  first-person founder story as section two. Lesson: abstract style choices via question
+  options fail; render a style tile or live comp of each candidate direction BEFORE
+  building. "Seeing beats choosing."

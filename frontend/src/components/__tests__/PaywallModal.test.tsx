@@ -75,3 +75,25 @@ test('close button calls onClose', () => {
   fireEvent.click(screen.getByRole('button', { name: /not now/i }));
   expect(onClose).toHaveBeenCalled();
 });
+
+test('renders as a labelled modal dialog', () => {
+  render(<PaywallModal isOpen onClose={jest.fn()} returnTo="/dashboard" />);
+
+  const dialog = screen.getByRole('dialog', { name: /unlock motion drafting/i });
+  expect(dialog).toHaveAttribute('aria-modal', 'true');
+});
+
+test('Escape closes the modal', async () => {
+  const onClose = jest.fn();
+  render(<PaywallModal isOpen onClose={onClose} returnTo="/dashboard" />);
+
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
+});
+
+test('focus moves inside the dialog on open', async () => {
+  render(<PaywallModal isOpen onClose={jest.fn()} returnTo="/dashboard" />);
+
+  const dialog = screen.getByRole('dialog');
+  await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+});

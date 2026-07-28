@@ -30,6 +30,8 @@ class GateContext:
     intake_values: Dict[str, Any] = field(default_factory=dict)
     profile_addresses: List[str] = field(default_factory=list)
     today: Optional[date] = None  # injectable for deterministic age tests
+    # rule_number -> title; citations of these local rules are kept, not stripped
+    verified_local_rules: Dict[str, str] = field(default_factory=dict)
 
 
 @dataclass

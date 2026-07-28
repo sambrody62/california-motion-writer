@@ -79,6 +79,68 @@ class TestCitations:
         assert corrections == []
 
 
+class TestVerifiedLocalRules:
+    ALLOWLIST = {"5.11.1": "Family Law Filing Requirements"}
+
+    def test_verified_bare_local_rule_kept(self):
+        ctx = GateContext(verified_local_rules=self.ALLOWLIST)
+        text = "Filing must conform to Local Rule 5.11.1 and include a declaration."
+        out, corrections = strip_authority(text, set(), ctx)
+        assert out == text
+        assert corrections == []
+
+    def test_verified_court_prefixed_local_rule_kept(self):
+        ctx = GateContext(verified_local_rules=self.ALLOWLIST)
+        text = (
+            "This complies with San Diego Superior Court Local Rules 5.11.1. "
+            "The children reside with Petitioner in San Diego County."
+        )
+        out, corrections = strip_authority(text, set(), ctx)
+        assert out == text
+        assert corrections == []
+
+    def test_unverified_rule_stripped_alongside_verified(self):
+        ctx = GateContext(verified_local_rules=self.ALLOWLIST)
+        text = (
+            "Filing must conform to Local Rule 5.11.1 and include a declaration. "
+            "Scheduling follows Local Rule 9.9 in this county."
+        )
+        out, corrections = strip_authority(text, set(), ctx)
+        assert "Local Rule 5.11.1" in out
+        assert "9.9" not in out
+        assert any("9.9" in c.original for c in corrections)
+        assert not any("5.11.1" in c.original for c in corrections)
+
+    def test_statutes_and_cases_still_stripped_with_allowlist(self):
+        ctx = GateContext(verified_local_rules=self.ALLOWLIST)
+        text = (
+            "Local Rule 5.11.1 governs the hearing schedule in this county. "
+            "Petitioner relies on In re Marriage of Burgess (1996) 13 Cal.4th 25. "
+            "Support is set under Family Code section 4055 for these parties."
+        )
+        out, corrections = strip_authority(text, set(), ctx)
+        assert "Local Rule 5.11.1" in out
+        assert "Burgess" not in out
+        assert "4055" not in out
+        assert len(corrections) >= 2
+
+    def test_empty_allowlist_matches_default_behavior(self):
+        text = (
+            "This complies with San Diego Superior Court Local Rule 5.5.2. "
+            "Filing must conform to Local Rule 5.5.3 in every case."
+        )
+        baseline_out, baseline_corr = strip_authority(text, set(), GateContext())
+        out, corrections = strip_authority(
+            text, set(), GateContext(verified_local_rules={})
+        )
+        assert out == baseline_out
+        assert [c.as_dict() for c in corrections] == [
+            c.as_dict() for c in baseline_corr
+        ]
+        assert "5.5.2" not in out
+        assert "5.5.3" not in out
+
+
 class TestAddresses:
     def test_unverified_address_removes_whole_sentence(self):
         text = (

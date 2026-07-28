@@ -403,3 +403,41 @@ feat(brand) commit: Dashboard header, LegalFooter/Terms/Privacy, index.html titl
 manifest (Family Court Helper / Court Helper), F monogram icons, README + design docs,
 3 test assertions. 208 tests pass, build clean.
 ACTION REQUIRED (user): register familycourthelper.com — verified UNREGISTERED 2026-07-10.
+
+## S16 — County rules DB + local rules pipeline (2026-07-27)
+Branch: feat/county-db. County data moved from frontend TS to Postgres:
+county_filing_info + county_local_rules tables, seeded at startup
+(app/services/county_seed.py, app/services/local_rules_seed.py reading
+data/local_rules/*.json) via insert-if-missing — existing rows are never
+overwritten, so SQL verification edits survive deploys. Frontend now fetches
+GET /api/v1/counties/{county_name}; 404 → generic checklist fallback.
+- Dataset: 158 curated family-law local rules, all verified=false —
+  San Diego 52 (Division V 2026 PDF), Los Angeles 23 (Chapter 5), Orange 27
+  (Division 7), Riverside 17 (Title 5 Div 1), Sacramento 39 (Chapter 5 via
+  2026-04-22 web.archive.org capture; live site blocks automated fetch).
+- Mediation models verified from primary sources: SD recommending (5.11.2),
+  Riverside recommending (5155), Sacramento recommending-by-default with
+  confidential opt-in (5.16/5.17), LA confidential (5.19), Orange confidential
+  (rule 703). Rule: mediation_model only from the county's own rules/pages;
+  NULL if unclear.
+- Pipeline: scripts/ingest_local_rules.py fetches/parses (best-effort,
+  hand-curate output); re-run ~Jan/Jul, diff JSON, re-review; --embed flag
+  writes Vertex text-embedding-004 vectors.
+- Everything ships dark: retrieval/LLM/UI surface only verified rows; flip
+  via SQL UPDATE with last_reviewed. Full workflow in docs/COUNTY_RULES.md.
+- 2026-07-28: wiring commit landed (retrieve_rules → prompt context, gate
+  allowlist, checker permitted source; b609bf8). Local E2E verified against a
+  fresh SQLite DB with mock LLM: seed idempotent across restarts (5 counties /
+  158 rules, no duplicates); Alpine → 404 generic fallback; San Diego dark
+  pre-flip, then timeline (process.verified=true) + local-rules list surfacing
+  rule 5.5.4 after SQL flip; /llm/process-motion kept the cited verified
+  Local Rule 5.5.4 and stripped invented Local Rule 99.9 (1 correction).
+  Suites: backend 654 passed / 3 xfailed, frontend 302 passed.
+
+Open items:
+- [ ] Attorney review to flip verified flags (county_filing_info +
+      county_local_rules) via SQL
+- [ ] Embeddings backfill (--embed needs GCP creds with Vertex access; local
+      ADC currently lacks it) — retrieval falls back to topic matching
+- [ ] Sacramento: re-verify archive-sourced rules against the live PDF during
+      attorney review

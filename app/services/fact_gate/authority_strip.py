@@ -28,6 +28,11 @@ _MARK = "\x00"  # placed at removal sites so the short-sentence rule can see the
 
 _SECTION_NUM = r"\d+(?:\.\d+)*(?:\([a-zA-Z0-9]+\))*"
 _CASE_TAIL = r"(?:\s*\(\d{4}\))?(?:\s*\d+\s+Cal\.(?:\s?App\.)?\s?\d*(?:st|nd|rd|th|d)?\s+\d+)?"
+# group 1 is the rule number, checked against ctx.verified_local_rules
+_LOCAL_RULE_RE = re.compile(
+    r"\b(?:(?:[A-Z][A-Za-z]+\s+){0,3}Superior\s+Court\s+)?"
+    r"[Ll]ocal\s+[Rr]ules?\s+(?:No\.\s*)?(\d[\d.]*)"
+)
 _CITATION_RES = [
     re.compile(
         rf"\b(?:Family|Civil|Penal|Evidence|Welfare\s+and\s+Institutions)\s+Code,?"
@@ -37,10 +42,7 @@ _CITATION_RES = [
     re.compile(rf"\b(?:Fam|Civ|Pen|Evid)\.?\s+Code,?\s+(?:sections?|§§?)\s*{_SECTION_NUM}", re.I),
     re.compile(rf"\bCode\s+of\s+Civil\s+Procedure,?\s+(?:sections?|§§?)\s*{_SECTION_NUM}", re.I),
     re.compile(rf"\bCalifornia\s+Rules\s+of\s+Court,?\s+rules?\s+{_SECTION_NUM}", re.I),
-    re.compile(
-        r"\b(?:(?:[A-Z][A-Za-z]+\s+){0,3}Superior\s+Court\s+)?"
-        r"[Ll]ocal\s+[Rr]ules?\s+(?:No\.\s*)?\d[\d.]*"
-    ),
+    _LOCAL_RULE_RE,
     re.compile(
         rf"\bIn\s+re\s+(?:the\s+)?(?:Marriage\s+of\s+)?[A-Z][A-Za-z'’-]+{_CASE_TAIL}"
     ),
@@ -139,8 +141,20 @@ def _removal(removed_text: str, message: str) -> Correction:
     )
 
 
-def _remove_citations(text: str, corrections: List[Correction]) -> str:
-    raw = [(m.start(), m.end()) for rx in _CITATION_RES for m in rx.finditer(text)]
+def _is_verified_local_rule(rx: re.Pattern, match: re.Match, ctx: GateContext) -> bool:
+    if rx is not _LOCAL_RULE_RE:
+        return False
+    # rstrip: the number pattern swallows a sentence-ending period
+    return match.group(1).rstrip(".") in ctx.verified_local_rules
+
+
+def _remove_citations(text: str, ctx: GateContext, corrections: List[Correction]) -> str:
+    raw = [
+        (m.start(), m.end())
+        for rx in _CITATION_RES
+        for m in rx.finditer(text)
+        if not _is_verified_local_rule(rx, m, ctx)
+    ]
     expanded = [_expand_span(text, start, end) for start, end in _merge_spans(raw)]
     for start, end in reversed(_merge_spans(expanded)):
         corrections.append(_removal(text[start:end], _CITATION_MESSAGE))
@@ -196,7 +210,7 @@ def strip_authority(
     """Remove unverifiable legal authority; every removal is a Correction."""
     original = text
     corrections: List[Correction] = []
-    text = _remove_citations(text, corrections)
+    text = _remove_citations(text, ctx, corrections)
     text = _remove_sentences(text, allowed_address_tokens, ctx, corrections)
     if not corrections:
         return original, []

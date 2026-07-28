@@ -18,6 +18,7 @@ from app.core.entitlements import require_active_subscription
 from app.services import semantic_check_service
 from app.services.fact_gate import GateContext, merge_intake_values, run_fact_gate
 from app.services.llm_service import llm_service
+from app.services.local_rules_service import drafting_rules_context
 
 router = APIRouter(dependencies=[Depends(require_active_subscription)])
 logger = logging.getLogger(__name__)
@@ -47,7 +48,9 @@ class ProcessMotionResponse(BaseModel):
     corrections: List[Dict[str, Any]] = []
 
 
-def _gate_context(motion: Motion, drafts, profile_data: Dict[str, Any]) -> GateContext:
+def _gate_context(
+    motion: Motion, drafts, profile_data: Dict[str, Any], verified_rules: Dict[str, str]
+) -> GateContext:
     """One ground-truth context for gating every section (findings L1-L4, L7)."""
     # Blank re-registrations from later steps must not erase earlier answers
     intake_values = merge_intake_values([draft.question_data for draft in drafts])
@@ -65,6 +68,7 @@ def _gate_context(motion: Motion, drafts, profile_data: Dict[str, Any]) -> GateC
         county=profile_data.get("county") or "",
         children=profile_data.get("children_info") or [],
         intake_values=intake_values,
+        verified_local_rules=verified_rules,
     )
 
 class DeclarationRequest(BaseModel):
@@ -173,6 +177,12 @@ async def process_complete_motion(
             for draft in drafts
         ]
         
+        # Verified county rules: same retrieval feeds drafter, gate, and checker
+        rules_ctx = await drafting_rules_context(
+            db, profile_data.get("county") or "", draft_data
+        )
+        profile_data.update(rules_ctx["prompt_context"])
+
         # Process through LLM
         result = await llm_service.process_complete_motion(
             motion_type=motion.motion_type,
@@ -180,9 +190,9 @@ async def process_complete_motion(
             profile_data=profile_data,
             should_abort=http_request.is_disconnected
         )
-        
+
         # Gate each rewritten section against user-entered facts, then save
-        gate_ctx = _gate_context(motion, drafts, profile_data)
+        gate_ctx = _gate_context(motion, drafts, profile_data, rules_ctx["allowlist"])
         corrections: List[Dict[str, Any]] = []
         gated_texts: List[str] = []
         errors = []
@@ -210,7 +220,8 @@ async def process_complete_motion(
         if gated_texts:
             corrections.extend(
                 await semantic_check_service.check_text(
-                    "\n\n".join(gated_texts), gate_ctx.intake_values, profile_data
+                    "\n\n".join(gated_texts), gate_ctx.intake_values, profile_data,
+                    verified_rules=rules_ctx["checker_rules"],
                 )
             )
 

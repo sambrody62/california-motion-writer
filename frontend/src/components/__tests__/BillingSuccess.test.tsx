@@ -85,7 +85,19 @@ describe('BillingSuccess', () => {
 });
 
 describe('BillingCanceled', () => {
-  test('states nothing was charged with a way back', () => {
+  test('offers a way back to the motion when return context exists', () => {
+    mockSearchParams = new URLSearchParams('return_to=/motion/1/preview');
+    render(<BrowserRouter><BillingCanceled /></BrowserRouter>);
+
+    expect(screen.getByText(/nothing was charged/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /back to your motion/i })).toHaveAttribute(
+      'href',
+      '/motion/1/preview'
+    );
+  });
+
+  test('falls back to dashboard without return context', () => {
+    mockSearchParams = new URLSearchParams('');
     render(<BrowserRouter><BillingCanceled /></BrowserRouter>);
 
     expect(screen.getByText(/nothing was charged/i)).toBeInTheDocument();

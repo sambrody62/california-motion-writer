@@ -90,7 +90,8 @@ async def test_create_checkout_session_builds_urls(
     ]
     assert "#/billing/success?session_id={CHECKOUT_SESSION_ID}" in kwargs["success_url"]
     assert "return_to=/motion/1/preview" in kwargs["success_url"]
-    assert kwargs["cancel_url"].endswith("#/billing/canceled")
+    # Cancel keeps the same return context as success (C-6)
+    assert "#/billing/canceled?return_to=/motion/1/preview" in kwargs["cancel_url"]
 
 
 async def test_checkout_503_without_setup_price(

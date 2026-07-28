@@ -90,7 +90,7 @@ async def create_checkout_session(
             f"{settings.FRONTEND_URL}/#/billing/success"
             f"?session_id={{CHECKOUT_SESSION_ID}}&return_to={path}"
         ),
-        cancel_url=f"{settings.FRONTEND_URL}/#/billing/canceled",
+        cancel_url=f"{settings.FRONTEND_URL}/#/billing/canceled?return_to={path}",
     )
     return session["url"]
 

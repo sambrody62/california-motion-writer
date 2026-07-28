@@ -50,7 +50,7 @@ test('subscribe requests checkout session with returnTo and redirects', async ()
   mockCreateCheckoutSession.mockResolvedValueOnce({ url: 'https://checkout.stripe.com/x' });
 
   render(<PaywallModal isOpen onClose={jest.fn()} returnTo="/motion/1/preview" />);
-  fireEvent.click(screen.getByRole('button', { name: /subscribe/i }));
+  fireEvent.click(screen.getByRole('button', { name: /get started — \$499 today/i }));
 
   await waitFor(() => {
     expect(mockCreateCheckoutSession).toHaveBeenCalledWith('/motion/1/preview');
@@ -62,7 +62,7 @@ test('shows error when checkout session fails', async () => {
   mockCreateCheckoutSession.mockRejectedValueOnce(new Error('network'));
 
   render(<PaywallModal isOpen onClose={jest.fn()} returnTo="/dashboard" />);
-  fireEvent.click(screen.getByRole('button', { name: /subscribe/i }));
+  fireEvent.click(screen.getByRole('button', { name: /get started — \$499 today/i }));
 
   expect(await screen.findByText(/couldn't start checkout/i)).toBeInTheDocument();
   expect(assignMock).not.toHaveBeenCalled();

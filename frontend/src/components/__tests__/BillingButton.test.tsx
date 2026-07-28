@@ -71,6 +71,16 @@ test('renders nothing while status is unknown', async () => {
   expect(container).toBeEmptyDOMElement();
 });
 
+test('subscribe button follows the primary-button convention', async () => {
+  mockGetStatus.mockResolvedValue({ status: null, is_entitled: false });
+
+  render(<BillingButton />);
+  const button = await screen.findByRole('button', { name: /subscribe/i });
+
+  expect(button).toHaveClass('bg-primary-600');
+  expect(button).not.toHaveClass('bg-green-600');
+});
+
 test('disables the button while the session is being created', async () => {
   mockGetStatus.mockResolvedValue({ status: null, is_entitled: false });
   mockCreateCheckoutSession.mockReturnValue(new Promise(() => {}));

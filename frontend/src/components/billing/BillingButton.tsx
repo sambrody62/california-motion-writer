@@ -44,7 +44,7 @@ export const BillingButton: React.FC = () => {
         <button
           onClick={() => open(() => billingAPI.createCheckoutSession('/dashboard'))}
           disabled={busy}
-          className="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50"
+          className="inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-white bg-primary-600 hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary-500 disabled:opacity-50"
         >
           {busy ? 'Opening…' : 'Subscribe'}
         </button>

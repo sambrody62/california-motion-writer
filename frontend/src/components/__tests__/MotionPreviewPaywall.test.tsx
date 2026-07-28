@@ -113,7 +113,7 @@ describe('MotionPreview paywall', () => {
     render(<BrowserRouter><MotionPreview /></BrowserRouter>);
     await clickDownload();
 
-    fireEvent.click(await screen.findByRole('button', { name: /subscribe/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /get started — \$499 today/i }));
 
     await waitFor(() => {
       expect(mockCreateCheckoutSession).toHaveBeenCalledWith('/motion/motion-123/preview');

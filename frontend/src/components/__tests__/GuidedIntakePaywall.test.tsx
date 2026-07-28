@@ -113,7 +113,7 @@ describe('GuidedIntake paywall', () => {
     renderWithRouter();
     await submitFinalStep();
 
-    fireEvent.click(await screen.findByRole('button', { name: /subscribe/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /get started — \$499 today/i }));
 
     await waitFor(() => {
       expect(mockCreateCheckoutSession).toHaveBeenCalledWith('/motion/motion-123/edit/1');

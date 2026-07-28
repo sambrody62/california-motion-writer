@@ -60,10 +60,10 @@ export const BillingSuccess: React.FC<BillingSuccessProps> = ({ pollIntervalMs =
     <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
       <div className="bg-white rounded-lg shadow max-w-md w-full p-8 text-center">
         {phase === 'activating' && (
-          <>
+          <div role="status" aria-live="polite">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto mb-4"></div>
             <p className="text-gray-700 text-lg">Activating your subscription…</p>
-          </>
+          </div>
         )}
         {phase === 'active' && (
           <>

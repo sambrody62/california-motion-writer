@@ -53,7 +53,7 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ isOpen, onClose, ret
               disabled={redirecting}
               className="w-full px-4 py-2 rounded-md text-white bg-primary-600 hover:bg-primary-700 font-medium disabled:opacity-50"
             >
-              {redirecting ? 'Opening secure checkout…' : 'Subscribe'}
+              {redirecting ? 'Opening secure checkout…' : 'Get started — $499 today'}
             </button>
             <button
               onClick={onClose}

@@ -74,6 +74,14 @@ describe('BillingSuccess', () => {
     expect(await screen.findByText(/taking longer than expected/i)).toBeInTheDocument();
   });
 
+  test('activation spinner is announced to screen readers', () => {
+    mockVerifySession.mockReturnValue(new Promise(() => {}));
+
+    renderSuccess();
+
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
+  });
+
   test('error state offers a real support link', async () => {
     mockVerifySession.mockRejectedValue(new Error('stripe hiccup'));
     mockGetStatus.mockResolvedValue({ status: 'incomplete', is_entitled: false });

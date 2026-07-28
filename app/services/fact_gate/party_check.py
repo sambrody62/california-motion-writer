@@ -160,6 +160,10 @@ def check_party_roles(text: str, ctx: GateContext) -> Tuple[str, List[Correction
 
 def _resolve_placeholder(inner: str, roles: Dict[str, str], ctx: GateContext) -> Optional[str]:
     lowered = inner.lower()
+    if "case" in lowered and ("number" in lowered or "no." in lowered):
+        return (ctx.case_number or "").strip() or None
+    if "county" in lowered:
+        return (ctx.county or "").strip() or None
     if "name" not in lowered:
         return None
     if "petitioner" in lowered:

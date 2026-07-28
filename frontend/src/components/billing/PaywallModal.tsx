@@ -32,13 +32,16 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ isOpen, onClose, ret
           <DialogTitle className="text-xl font-semibold text-gray-900">
             Unlock motion drafting &amp; PDF export
           </DialogTitle>
+          <p className="mt-2 text-sm font-semibold text-emerald-700">
+            60-day money-back guarantee — no questions asked
+          </p>
           <p className="mt-2 text-3xl font-bold text-gray-900">$499</p>
           <p className="text-sm text-gray-600">
-            One-time to get started, then $99/month while you need us.
+            First charge today: $598 ($499 + $99 first month). Then $99/month
+            while you need us.
           </p>
           <ul className="mt-4 space-y-2 text-sm text-gray-700">
             <li>✓ AI-drafted, court-ready motions and PDF export</li>
-            <li>✓ 60-day money-back guarantee — no questions asked</li>
             <li>✓ Includes a 1-on-1 guided session to walk through the process together</li>
             <li>✓ Intake, gameplan, and evidence tools stay free</li>
             <li>✓ Cancel anytime</li>

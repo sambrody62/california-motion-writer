@@ -33,7 +33,7 @@ beforeEach(() => {
 test('renders offer copy when open', () => {
   render(<PaywallModal isOpen onClose={jest.fn()} returnTo="/dashboard" />);
 
-  expect(screen.getByText(/\$499/)).toBeInTheDocument();
+  expect(screen.getByText('$499')).toBeInTheDocument();
   expect(screen.getByText(/\$99\/month/i)).toBeInTheDocument();
   expect(screen.getByText(/60-day money-back guarantee/i)).toBeInTheDocument();
   expect(screen.getByText(/guided session/i)).toBeInTheDocument();
@@ -96,4 +96,21 @@ test('focus moves inside the dialog on open', async () => {
 
   const dialog = screen.getByRole('dialog');
   await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+});
+
+test('states the first-invoice total before the Stripe handoff', () => {
+  render(<PaywallModal isOpen onClose={jest.fn()} returnTo="/dashboard" />);
+
+  expect(screen.getByText(/first charge today: \$598/i)).toBeInTheDocument();
+  expect(screen.getByText(/\$499 \+ \$99/)).toBeInTheDocument();
+});
+
+test('guarantee is the lead line above the price', () => {
+  render(<PaywallModal isOpen onClose={jest.fn()} returnTo="/dashboard" />);
+
+  const guarantee = screen.getByText(/60-day money-back guarantee/i);
+  const price = screen.getByText('$499');
+  expect(
+    guarantee.compareDocumentPosition(price) & Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy();
 });

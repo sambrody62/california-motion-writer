@@ -97,7 +97,14 @@ export const BillingSuccess: React.FC<BillingSuccessProps> = ({ pollIntervalMs =
             </h2>
             <p className="mt-2 text-sm text-gray-600">
               Your payment went through, but we haven't received confirmation yet. Wait a moment
-              and refresh this page — if it persists, contact support and we'll sort it out.
+              and refresh this page — if it persists,{' '}
+              <a
+                href="mailto:support@familycourthelper.com"
+                className="font-semibold text-primary-700 hover:text-primary-900 underline"
+              >
+                contact support
+              </a>{' '}
+              and we'll sort it out.
             </p>
             <button
               onClick={() => navigate('/dashboard')}

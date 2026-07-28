@@ -74,6 +74,16 @@ describe('BillingSuccess', () => {
     expect(await screen.findByText(/taking longer than expected/i)).toBeInTheDocument();
   });
 
+  test('error state offers a real support link', async () => {
+    mockVerifySession.mockRejectedValue(new Error('stripe hiccup'));
+    mockGetStatus.mockResolvedValue({ status: 'incomplete', is_entitled: false });
+
+    renderSuccess();
+
+    const link = await screen.findByRole('link', { name: /contact support/i });
+    expect(link).toHaveAttribute('href', 'mailto:support@familycourthelper.com');
+  });
+
   test('continue navigates to return_to', async () => {
     mockVerifySession.mockResolvedValue({ status: 'active', is_entitled: true });
 

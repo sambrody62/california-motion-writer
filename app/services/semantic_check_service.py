@@ -9,6 +9,7 @@ error or timeout returns [] so motion processing is never blocked.
 """
 import asyncio
 import logging
+import re
 from typing import Any, Dict, List, Optional
 
 from app.services.fact_gate.types import iter_scalars
@@ -104,13 +105,35 @@ def _rules_section(verified_rules: Optional[List[Dict[str, str]]]) -> str:
     )
 
 
+def _normalize_claim(claim: str) -> str:
+    return " ".join(re.sub(r"[^a-z0-9 ]", "", claim.lower()).split())
+
+
+def _is_duplicate(claim: str, kept: List[str]) -> bool:
+    """Same claim reported twice, or one a trimmed excerpt of the other.
+
+    Substring containment only counts for claims long enough (≥20 chars)
+    that containment can't be coincidence between short distinct findings.
+    """
+    for existing in kept:
+        if claim == existing:
+            return True
+        shorter, longer = sorted((claim, existing), key=len)
+        if len(shorter) >= 20 and shorter in longer:
+            return True
+    return False
+
+
 def _to_corrections(data: Dict[str, Any]) -> List[Dict[str, Any]]:
     """Validate the findings payload and map it to fact-check correction dicts."""
     findings = data.get("findings")
     if not isinstance(findings, list):
         return []
     corrections: List[Dict[str, Any]] = []
-    for finding in findings[:MAX_FINDINGS]:
+    kept_claims: List[str] = []
+    for finding in findings:
+        if len(corrections) >= MAX_FINDINGS:
+            break
         if not isinstance(finding, dict):
             continue
         claim, reason = finding.get("claim"), finding.get("reason")
@@ -119,6 +142,10 @@ def _to_corrections(data: Dict[str, Any]) -> List[Dict[str, Any]]:
         claim, reason = claim.strip()[:CLAIM_LIMIT], reason.strip()
         if not claim or not reason:
             continue
+        normalized = _normalize_claim(claim)
+        if _is_duplicate(normalized, kept_claims):
+            continue
+        kept_claims.append(normalized)
         corrections.append(
             {
                 "type": "semantic_flag",

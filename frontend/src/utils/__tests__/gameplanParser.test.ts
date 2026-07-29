@@ -84,6 +84,56 @@ The parenting schedule has broken down because exchanges are being missed.
   });
 });
 
+describe('JSON gameplan responses', () => {
+  const JSON_RESPONSE = JSON.stringify({
+    analysis: 'Your custody order is enforceable through a Request for Order.',
+    legalStrategy: 'File an FL-300 with a declaration documenting each violation.',
+    recommendedForms: ['FL-300', 'FL-150', 'NOT-A-FORM'],
+    timeline: 'File within two weeks so a hearing can be set promptly.',
+    keyConsiderations: ['Keep records of missed exchanges'],
+    nextSteps: ['Gather existing court orders', 'Complete the FL-300'],
+  });
+
+  it('parses a pure JSON response directly with invalid forms filtered', () => {
+    const { data, isFallback } = parseLLMResponse(JSON_RESPONSE);
+
+    expect(isFallback).toBe(false);
+    expect(data.analysis).toBe('Your custody order is enforceable through a Request for Order.');
+    expect(data.legalStrategy).toMatch(/declaration documenting/);
+    expect(data.recommendedForms).toEqual(['FL-300', 'FL-150']);
+    expect(data.keyConsiderations).toEqual(['Keep records of missed exchanges']);
+    expect(data.nextSteps).toHaveLength(2);
+  });
+
+  it('parses JSON wrapped in code fences or surrounding prose', () => {
+    const fenced = '```json\n' + JSON_RESPONSE + '\n```';
+    expect(parseLLMResponse(fenced).isFallback).toBe(false);
+
+    const prosed = 'Here is your gameplan:\n' + JSON_RESPONSE + '\nGood luck!';
+    expect(parseLLMResponse(prosed).data.recommendedForms).toEqual(['FL-300', 'FL-150']);
+  });
+
+  it('defaults to FL-300 when JSON recommends no valid forms', () => {
+    const { data } = parseLLMResponse(
+      JSON.stringify({
+        analysis: 'A real analysis of the situation at hand.',
+        legalStrategy: 'A real strategy for the case.',
+        recommendedForms: [],
+        timeline: '',
+        keyConsiderations: [],
+        nextSteps: ['Do the thing'],
+      })
+    );
+    expect(data.recommendedForms).toEqual(['FL-300']);
+  });
+
+  it('falls back to section extraction when JSON is malformed', () => {
+    const { data, isFallback } = parseLLMResponse('{"analysis": broken json');
+    expect(isFallback).toBe(true);
+    expect(data.analysis).toMatch(/couldn't|general/i);
+  });
+});
+
 describe('extractResponseText', () => {
   it('unwraps plain strings, response wrappers, and data wrappers', () => {
     expect(extractResponseText('hello')).toBe('hello');

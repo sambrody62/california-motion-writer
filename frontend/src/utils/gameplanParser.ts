@@ -53,7 +53,53 @@ export const extractResponseText = (messageResponse: any): string => {
   return JSON.stringify(messageResponse);
 };
 
+const asStringArray = (value: any): string[] =>
+  Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
+    : [];
+
+// The prompt asks for a bare JSON object; tolerate code fences or stray prose
+// around it, but never guess — anything unparseable goes to section extraction
+const tryParseJsonGameplan = (response: string): ParsedGameplan | null => {
+  const start = response.indexOf('{');
+  const end = response.lastIndexOf('}');
+  if (start === -1 || end <= start) return null;
+  let parsed: any;
+  try {
+    parsed = JSON.parse(response.slice(start, end + 1));
+  } catch {
+    return null;
+  }
+  if (typeof parsed?.analysis !== 'string' || typeof parsed?.legalStrategy !== 'string') {
+    return null;
+  }
+  if (!parsed.analysis.trim() || !parsed.legalStrategy.trim()) return null;
+
+  const forms = asStringArray(parsed.recommendedForms)
+    .map((code) => code.toUpperCase())
+    .filter((code) => FORM_CODES.includes(code)) as FormType[];
+  const keyConsiderations = asStringArray(parsed.keyConsiderations);
+  const nextSteps = asStringArray(parsed.nextSteps);
+  const timeline = typeof parsed.timeline === 'string' ? parsed.timeline.trim() : '';
+
+  return {
+    isFallback: false,
+    data: {
+      analysis: parsed.analysis.trim(),
+      legalStrategy: parsed.legalStrategy.trim(),
+      recommendedForms: forms.length > 0 ? forms : (['FL-300'] as FormType[]),
+      timeline: timeline || GENERIC_FALLBACK.timeline,
+      keyConsiderations:
+        keyConsiderations.length > 0 ? keyConsiderations : GENERIC_FALLBACK.keyConsiderations,
+      nextSteps: nextSteps.length > 0 ? nextSteps : GENERIC_FALLBACK.nextSteps,
+    },
+  };
+};
+
 export const parseLLMResponse = (response: string): ParsedGameplan => {
+  const fromJson = tryParseJsonGameplan(response);
+  if (fromJson) return fromJson;
+
   const recommendedForms = FORM_CODES.filter((code) =>
     response.toUpperCase().includes(code)
   ) as FormType[];

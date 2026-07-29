@@ -15,6 +15,8 @@ RFO_CTX = GateContext(
     party_name="Maria Delgado",
     other_party_name="Jacob Delgado",
     is_petitioner=True,
+    case_number="24FL009812N",
+    county="San Diego",
 )
 # The responding user (Maria) answers Jacob's request for order.
 RESPONSE_CTX = GateContext(
@@ -139,5 +141,23 @@ class TestFillPlaceholders:
     def test_unknown_profile_name_leaves_placeholder(self):
         text = "[PETITIONER'S FULL LEGAL NAME] declares:"
         out, corrections = fill_placeholders(text, GateContext())
+        assert out == text
+        assert corrections == []
+
+    def test_case_number_placeholder_filled(self):
+        out, corrections = fill_placeholders("Case No. [CASE NUMBER]", RFO_CTX)
+        assert out == "Case No. 24FL009812N"
+        assert corrections[0].type == "placeholder_filled"
+        assert corrections[0].severity == "info"
+
+    def test_county_placeholder_filled(self):
+        out, _ = fill_placeholders(
+            "Superior Court of California, County of [COUNTY]", RFO_CTX
+        )
+        assert out == "Superior Court of California, County of San Diego"
+
+    def test_blank_case_number_and_county_leave_placeholders(self):
+        text = "Case No. [CASE NUMBER], County of [COUNTY]"
+        out, corrections = fill_placeholders(text, RESPONSE_CTX)
         assert out == text
         assert corrections == []

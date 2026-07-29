@@ -126,6 +126,53 @@ async def test_findings_capped_at_ten(monkeypatch):
     assert len(corrections) == 10
 
 
+async def test_near_duplicate_findings_deduped(monkeypatch):
+    _real_backend(
+        monkeypatch,
+        _findings_json(
+            [
+                {"claim": "Jacob visited on June 5, 2026", "reason": "Not in intake."},
+                {"claim": "jacob visited on June 5 2026.", "reason": "Unsupported date."},
+                {"claim": "Jacob visited on June 5", "reason": "Date not supported."},
+                {"claim": "The parties agreed to mediation", "reason": "Not in intake."},
+            ]
+        ),
+    )
+    corrections = await semantic_check_service.check_text(TEXT, INTAKE, CONTEXT)
+    assert [c["original"] for c in corrections] == [
+        "Jacob visited on June 5, 2026",
+        "The parties agreed to mediation",
+    ]
+
+
+async def test_short_distinct_claims_are_not_over_deduped(monkeypatch):
+    # "claim 1" is a substring of "claim 10" but they are different findings
+    _real_backend(
+        monkeypatch,
+        _findings_json(
+            [
+                {"claim": "claim 1", "reason": "r"},
+                {"claim": "claim 10", "reason": "r"},
+            ]
+        ),
+    )
+    corrections = await semantic_check_service.check_text(TEXT, INTAKE, CONTEXT)
+    assert len(corrections) == 2
+
+
+async def test_duplicates_do_not_consume_the_findings_cap(monkeypatch):
+    dupes = [{"claim": "Exactly the same claim", "reason": "r"}] * 5
+    distinct = [
+        {"claim": f"A completely different finding number {i}", "reason": "r"}
+        for i in range(10)
+    ]
+    _real_backend(monkeypatch, _findings_json(dupes + distinct))
+    corrections = await semantic_check_service.check_text(TEXT, INTAKE, CONTEXT)
+    assert len(corrections) == 10
+    assert len({c["original"] for c in corrections}) == 10
+    assert corrections[0]["original"] == "Exactly the same claim"
+
+
 async def test_malformed_json_returns_empty(monkeypatch):
     _real_backend(monkeypatch, "The document looks mostly fine to me.")
     assert await semantic_check_service.check_text(TEXT, INTAKE, CONTEXT) == []

@@ -17,6 +17,7 @@ import {
 } from '../../utils/gameplanParser';
 import { GameplanSections } from './GameplanSections';
 import { EnforcementTriage } from './EnforcementTriage';
+import { buildGameplanPrompt, buildRefinePrompt } from './gameplanPrompts';
 
 interface LocationState {
   caseDescription: string;
@@ -65,32 +66,7 @@ export const GameplanCreation: React.FC = () => {
       const newSessionId = sessionResponse.session_id;
       setSessionId(newSessionId);
 
-      // Prepare the prompt for LLM
-      const prompt = state.existingGameplan
-        ? `I have a California family law case. Here's my situation: ${state.caseDescription}
-
-I already have this gameplan: ${state.existingGameplan}
-
-Please review my existing gameplan and help me determine:
-1. Analysis of my legal situation
-2. Refined legal strategy
-3. Which specific California court forms I need to file (choose from: FL-300, FL-320, D-046, FL-305, FL-150, FL-335, FL-410, FL-411, MC-030)
-4. Recommended timeline
-5. Key legal considerations I should know
-6. Next steps to take
-
-Please provide a structured response focusing on practical action steps.`
-        : `I have a California family law case. Here's my situation: ${state.caseDescription}
-
-Please help me create a comprehensive legal gameplan including:
-1. Analysis of my legal situation and rights
-2. Recommended legal strategy
-3. Which specific California court forms I need to file (choose from: FL-300, FL-320, D-046, FL-305, FL-150, FL-335, FL-410, FL-411, MC-030)
-4. Recommended timeline for filing
-5. Key legal considerations and potential challenges
-6. Step-by-step next actions
-
-Please provide specific, actionable guidance for my California family law case.`;
+      const prompt = buildGameplanPrompt(state.caseDescription, state.existingGameplan);
 
       // Send message to get gameplan
       const messageResponse = await chat.sendMessage(newSessionId, prompt);
@@ -118,9 +94,7 @@ Please provide specific, actionable guidance for my California family law case.`
 
     try {
       setLoading(true);
-      const refinePrompt = `Based on our previous discussion, please refine the gameplan with this additional input: ${data.customization}
-
-Please provide an updated structured response with any necessary changes to the strategy, forms, or timeline.`;
+      const refinePrompt = buildRefinePrompt(data.customization);
 
       const messageResponse = await chat.sendMessage(sessionId, refinePrompt);
       const responseText = extractResponseText(messageResponse);

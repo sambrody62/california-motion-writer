@@ -441,3 +441,29 @@ Open items:
       ADC currently lacks it) — retrieval falls back to topic matching
 - [ ] Sacramento: re-verify archive-sourced rules against the live PDF during
       attorney review
+
+## S17 — Merges + paywall critique fixes + deferred quality (2026-07-28)
+All three PRs merged to main; suites green throughout (final: backend 660
+passed / 3 xfailed, frontend 324 passed).
+- PR #8 (feat/stripe-billing) and PR #9 (feat/county-db) merged. CI red on
+  both is pre-existing infra debt: forms/*.pdf are gitignored so CI can't run
+  the 31 PDF tests, and the docker health check fails — same on every main
+  build since PR #5. Local suites are the working verification.
+- PR #10 (fix/paywall-critique): design critique implemented except C-7
+  (watermarked preview — own slice). C-1 blocker fixed with Headless UI
+  Dialog; C-2/C-3 ($598 first charge stated, guarantee leads); C-4
+  PaywallBanner re-entry at both trigger sites; C-5 BillingButton
+  pending/error; C-6 cancel_url return_to + "Back to your motion"; C-10
+  support mailto (support@familycourthelper.com — domain still unregistered);
+  C-8/C-9 CTA label/color + aria-live spinner.
+- PR #11 (fix/deferred-quality): gate fills [CASE NUMBER]/[COUNTY];
+  semantic-checker dedup (exact-normalized or ≥20-char substring; dupes don't
+  consume the 10-cap); per-step-only saveDraft payloads (upstream
+  draft-poisoning fix); structured-JSON gameplan (JSON-first parse, prose
+  fallback kept; prompts in gameplanPrompts.ts).
+- Cleanup: stale workflow worktrees/branches removed; runaway 8-day
+  Claude process gone.
+
+Remaining code items: C-7 watermarked preview; CI infra debt (forms
+fixtures + docker health check); llm_service.py split (>300); website v2
+(style tiles first); panel smoke tests (legal A/B, marketing B).

@@ -39,6 +39,48 @@ test('renders offer copy when open', () => {
   expect(screen.getByText(/guided session/i)).toBeInTheDocument();
 });
 
+test('title states the download gate, not drafting', () => {
+  render(<PaywallModal isOpen onClose={jest.fn()} returnTo="/dashboard" />);
+
+  expect(
+    screen.getByText('Download your motion, ready to file')
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/unlock motion drafting/i)).not.toBeInTheDocument();
+});
+
+test('clarifies the guarantee is a refund promise, not an outcome promise', () => {
+  render(<PaywallModal isOpen onClose={jest.fn()} returnTo="/dashboard" />);
+
+  const clarification = screen.getByText(
+    'To be clear: this is a refund promise. No one can guarantee what a judge decides — walk away from anyone who says otherwise.'
+  );
+  const guarantee = screen.getByText(/60-day money-back guarantee/i);
+  expect(
+    guarantee.compareDocumentPosition(clarification) &
+      Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy();
+});
+
+test('bullets describe what $499 buys under preview-before-pay', () => {
+  render(<PaywallModal isOpen onClose={jest.fn()} returnTo="/dashboard" />);
+
+  expect(
+    screen.getByText(/clean, filing-ready PDF — no watermark/i)
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/county filing checklist and next steps/i)
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/drafting and preview stay free — pay only to file/i)
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByText(/AI-drafted, court-ready motions/i)
+  ).not.toBeInTheDocument();
+  expect(
+    screen.queryByText(/intake, gameplan, and evidence tools stay free/i)
+  ).not.toBeInTheDocument();
+});
+
 test('renders nothing when closed', () => {
   const { container } = render(
     <PaywallModal isOpen={false} onClose={jest.fn()} returnTo="/dashboard" />
@@ -79,7 +121,7 @@ test('close button calls onClose', () => {
 test('renders as a labelled modal dialog', () => {
   render(<PaywallModal isOpen onClose={jest.fn()} returnTo="/dashboard" />);
 
-  const dialog = screen.getByRole('dialog', { name: /unlock motion drafting/i });
+  const dialog = screen.getByRole('dialog', { name: /download your motion, ready to file/i });
   expect(dialog).toHaveAttribute('aria-modal', 'true');
 });
 

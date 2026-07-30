@@ -30,10 +30,14 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ isOpen, onClose, ret
       <div className="fixed inset-0 flex items-center justify-center p-4">
         <DialogPanel className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
           <DialogTitle className="text-xl font-semibold text-gray-900">
-            Unlock motion drafting &amp; PDF export
+            Download your motion, ready to file
           </DialogTitle>
           <p className="mt-2 text-sm font-semibold text-emerald-700">
             60-day money-back guarantee — no questions asked
+          </p>
+          <p className="mt-1 text-xs text-gray-500">
+            To be clear: this is a refund promise. No one can guarantee what a
+            judge decides — walk away from anyone who says otherwise.
           </p>
           <p className="mt-2 text-3xl font-bold text-gray-900">$499</p>
           <p className="text-sm text-gray-600">
@@ -41,9 +45,10 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ isOpen, onClose, ret
             while you need us.
           </p>
           <ul className="mt-4 space-y-2 text-sm text-gray-700">
-            <li>✓ AI-drafted, court-ready motions and PDF export</li>
+            <li>✓ Download your clean, filing-ready PDF — no watermark</li>
+            <li>✓ County filing checklist and next steps</li>
             <li>✓ Includes a 1-on-1 guided session to walk through the process together</li>
-            <li>✓ Intake, gameplan, and evidence tools stay free</li>
+            <li>✓ Drafting and preview stay free — pay only to file</li>
             <li>✓ Cancel anytime</li>
           </ul>
           {error && <p className="mt-3 text-sm text-red-600">{error}</p>}

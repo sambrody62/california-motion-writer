@@ -39,6 +39,16 @@ jest.mock('../../services/api', () => ({
   },
 }));
 
+const mockGetStatus = jest.fn();
+
+jest.mock('../../services/billing', () => ({
+  billingAPI: {
+    getStatus: (...args: any[]) => mockGetStatus(...args),
+    createCheckoutSession: jest.fn(),
+  },
+  isPaywallError: (error: any) => error?.response?.status === 402,
+}));
+
 const mockGetFilingInfo = jest.fn();
 const mockGetLocalRules = jest.fn();
 
@@ -107,6 +117,7 @@ describe('MotionPreview', () => {
     mockGetMotion.mockResolvedValue(mockMotion);
     mockGetDrafts.mockResolvedValue(mockDrafts);
     mockGeneratePDFSync.mockResolvedValue(new ArrayBuffer(100));
+    mockGetStatus.mockResolvedValue({ status: 'active', is_entitled: true });
     mockGetProfile.mockRejectedValue(new Error('No profile'));
     mockGetFilingInfo.mockRejectedValue({ response: { status: 404 } });
     mockGetLocalRules.mockRejectedValue({ response: { status: 404 } });

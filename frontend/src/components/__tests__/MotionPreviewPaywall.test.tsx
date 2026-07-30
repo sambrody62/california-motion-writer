@@ -26,6 +26,7 @@ const mockGetDrafts = jest.fn();
 const mockGeneratePDFSync = jest.fn();
 const mockGetProfile = jest.fn();
 const mockCreateCheckoutSession = jest.fn();
+const mockGetStatus = jest.fn();
 
 jest.mock('../../services/api', () => ({
   motionAPI: {
@@ -42,6 +43,7 @@ jest.mock('../../services/api', () => ({
 
 jest.mock('../../services/billing', () => ({
   billingAPI: {
+    getStatus: (...args: any[]) => mockGetStatus(...args),
     createCheckoutSession: (...args: any[]) => mockCreateCheckoutSession(...args),
   },
   isPaywallError: (error: any) => error?.response?.status === 402,
@@ -93,6 +95,7 @@ describe('MotionPreview paywall', () => {
     jest.clearAllMocks();
     mockGetMotion.mockResolvedValue(mockMotion);
     mockGetDrafts.mockResolvedValue(mockDrafts);
+    mockGetStatus.mockResolvedValue({ status: 'active', is_entitled: true });
     mockGetProfile.mockRejectedValue(new Error('No profile'));
   });
 

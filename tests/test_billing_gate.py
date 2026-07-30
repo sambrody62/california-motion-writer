@@ -1,6 +1,7 @@
 """
-Entitlement gate: LLM drafting and PDF export require an active subscription
+Entitlement gate: PDF export requires an active subscription
 (402 subscription_required) when BILLING_ENABLED=true.
+LLM drafting is free — the paywall applies only to the deliverable.
 """
 import pytest
 from httpx import AsyncClient
@@ -13,6 +14,7 @@ from app.models.user import User
 pytestmark = pytest.mark.asyncio
 
 REWRITE_BODY = {"motion_type": "RFO", "section": "facts", "user_input": "test input"}
+PDF_BODY = {"motion_id": "00000000-0000-0000-0000-000000000000"}
 
 
 async def _register_and_login(client: AsyncClient) -> dict:
@@ -58,7 +60,6 @@ def test_is_entitled_truth_table():
 
 
 GATED_CALLS = [
-    ("post", "/api/v1/llm/rewrite", REWRITE_BODY),
     ("post", "/api/v1/documents/generate-pdf-sync", {"motion_id": "00000000-0000-0000-0000-000000000000"}),
     ("post", "/api/v1/documents/generate-pdf", {"motion_id": "00000000-0000-0000-0000-000000000000"}),
     ("get", "/api/v1/documents/00000000-0000-0000-0000-000000000000/download", None),
@@ -78,12 +79,23 @@ async def test_unsubscribed_user_gets_402(client_with_db, monkeypatch, method, p
     assert response.json()["detail"]["code"] == "subscription_required"
 
 
+async def test_unsubscribed_user_can_draft_with_llm(client_with_db, monkeypatch):
+    # Preview-before-pay: drafting is free, only the PDF deliverable is gated
+    monkeypatch.setenv("BILLING_ENABLED", "true")
+    client, _ = client_with_db
+    headers = await _register_and_login(client)
+    response = await client.post("/api/v1/llm/rewrite", headers=headers, json=REWRITE_BODY)
+    assert response.status_code != 402
+
+
 async def test_active_subscription_passes_gate(client_with_db, monkeypatch):
     monkeypatch.setenv("BILLING_ENABLED", "true")
     client, session_maker = client_with_db
     headers = await _register_and_login(client)
     await _set_subscription(session_maker, "active")
-    response = await client.post("/api/v1/llm/rewrite", headers=headers, json=REWRITE_BODY)
+    response = await client.post(
+        "/api/v1/documents/generate-pdf-sync", headers=headers, json=PDF_BODY
+    )
     assert response.status_code != 402
 
 
@@ -92,7 +104,9 @@ async def test_canceled_subscription_gets_402(client_with_db, monkeypatch):
     client, session_maker = client_with_db
     headers = await _register_and_login(client)
     await _set_subscription(session_maker, "canceled")
-    response = await client.post("/api/v1/llm/rewrite", headers=headers, json=REWRITE_BODY)
+    response = await client.post(
+        "/api/v1/documents/generate-pdf-sync", headers=headers, json=PDF_BODY
+    )
     assert response.status_code == 402
 
 
@@ -100,5 +114,7 @@ async def test_gate_disabled_by_default_flag(client_with_db):
     # conftest sets BILLING_ENABLED=false — existing behavior is untouched
     client, _ = client_with_db
     headers = await _register_and_login(client)
-    response = await client.post("/api/v1/llm/rewrite", headers=headers, json=REWRITE_BODY)
+    response = await client.post(
+        "/api/v1/documents/generate-pdf-sync", headers=headers, json=PDF_BODY
+    )
     assert response.status_code != 402

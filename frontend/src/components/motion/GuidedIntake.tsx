@@ -16,9 +16,6 @@ import { IntakeStepForm } from './IntakeStepForm';
 import { IntakeNotices } from './IntakeNotices';
 import { IntakeErrorBanner } from './IntakeErrorBanner';
 import { navigateAfterIntake } from './intakeNavigation';
-import { isPaywallError } from '../../services/billing';
-import { PaywallModal } from '../billing/PaywallModal';
-import { PaywallBanner } from '../billing/PaywallBanner';
 
 interface GuidedIntakeProps {
   onComplete?: (motionId: string) => void;
@@ -49,9 +46,6 @@ export const GuidedIntake: React.FC<GuidedIntakeProps> = ({ onComplete }) => {
   // FL-320: skippable "upload the motion you were served" gate before step 1.
   // Resume skips it — the served motion was already handled on first entry.
   const [showUploadGate, setShowUploadGate] = useState(isResponseForm && !isResume);
-  const [showPaywall, setShowPaywall] = useState(false);
-  // Once the paywall has fired, a dismissal must leave a visible way back (C-4)
-  const [paywallSeen, setPaywallSeen] = useState(false);
   // Track last visible question IDs to avoid infinite update loops from evaluateConditionalQuestions
   const visibleQuestionIdsRef = useRef<string>('');
 
@@ -189,12 +183,6 @@ export const GuidedIntake: React.FC<GuidedIntakeProps> = ({ onComplete }) => {
       try {
         await motionAPI.processWithLLM(motionId!);
       } catch (llmError) {
-        if (isPaywallError(llmError)) {
-          // Drafts are saved — after subscribing the user resumes this step
-          setShowPaywall(true);
-          setPaywallSeen(true);
-          return;
-        }
         console.error('LLM processing failed, proceeding with user words:', llmError);
         llmFailed = true;
       } finally {
@@ -265,10 +253,6 @@ export const GuidedIntake: React.FC<GuidedIntakeProps> = ({ onComplete }) => {
               </h3>
               <p className="text-gray-600 mb-6">{stepData.description}</p>
 
-              {paywallSeen && !showPaywall && (
-                <PaywallBanner onSubscribe={() => setShowPaywall(true)} />
-              )}
-
               <IntakeNotices
                 uploadNotice={uploadNotice}
                 showUploadNotice={currentStep === 1}
@@ -296,12 +280,6 @@ export const GuidedIntake: React.FC<GuidedIntakeProps> = ({ onComplete }) => {
           currentStep={currentStep}
           totalSteps={totalSteps}
           onStepSelect={setCurrentStep}
-        />
-
-        <PaywallModal
-          isOpen={showPaywall}
-          onClose={() => setShowPaywall(false)}
-          returnTo={`/motion/${motionId}/edit/${totalSteps}`}
         />
       </div>
     </div>

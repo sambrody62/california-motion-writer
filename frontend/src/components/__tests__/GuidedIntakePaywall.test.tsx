@@ -1,6 +1,7 @@
 /**
- * GuidedIntake paywall: a 402 from LLM processing opens the paywall modal and
- * stops navigation; other errors keep the existing llmFailed fallback.
+ * GuidedIntake LLM failure handling: drafting is free, so there is no paywall
+ * at process-motion. ANY processWithLLM failure (including a legacy 402) takes
+ * the llmFailed fallback to preview — no paywall modal or banner ever appears.
  */
 import React from 'react';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
@@ -42,7 +43,6 @@ const mockGetDrafts = jest.fn();
 const mockProcessWithLLM = jest.fn();
 const mockGetQuestions = jest.fn();
 const mockEvaluateCondition = jest.fn();
-const mockCreateCheckoutSession = jest.fn();
 
 jest.mock('../../services/api', () => ({
   profileAPI: {
@@ -60,25 +60,6 @@ jest.mock('../../services/api', () => ({
   },
 }));
 
-jest.mock('../../services/billing', () => ({
-  billingAPI: {
-    createCheckoutSession: (...args: any[]) => mockCreateCheckoutSession(...args),
-  },
-  isPaywallError: (error: any) => error?.response?.status === 402,
-}));
-
-const assignMock = jest.fn();
-const originalLocation = window.location;
-
-beforeAll(() => {
-  delete (window as any).location;
-  (window as any).location = { ...originalLocation, assign: assignMock };
-});
-
-afterAll(() => {
-  (window as any).location = originalLocation;
-});
-
 const renderWithRouter = () => render(<BrowserRouter><GuidedIntake /></BrowserRouter>);
 
 const submitFinalStep = async () => {
@@ -87,7 +68,7 @@ const submitFinalStep = async () => {
   fireEvent.click(screen.getByRole('button', { name: /complete/i }));
 };
 
-describe('GuidedIntake paywall', () => {
+describe('GuidedIntake LLM failure fallback', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockCreate.mockResolvedValue({ id: 'motion-123' });
@@ -98,42 +79,21 @@ describe('GuidedIntake paywall', () => {
     mockGetProfile.mockResolvedValue(null);
   });
 
-  test('402 opens the paywall modal and does not navigate', async () => {
+  test('a 402 takes the llmFailed fallback to preview with no paywall', async () => {
     mockProcessWithLLM.mockRejectedValue({ response: { status: 402 } });
     renderWithRouter();
     await submitFinalStep();
-
-    expect(await screen.findByText(/60-day money-back guarantee/i)).toBeInTheDocument();
-    expect(mockNavigate).not.toHaveBeenCalled();
-  });
-
-  test('subscribe from the intake paywall returns to the final step', async () => {
-    mockProcessWithLLM.mockRejectedValue({ response: { status: 402 } });
-    mockCreateCheckoutSession.mockResolvedValue({ url: 'https://checkout.stripe.com/x' });
-    renderWithRouter();
-    await submitFinalStep();
-
-    fireEvent.click(await screen.findByRole('button', { name: /get started — \$499 today/i }));
 
     await waitFor(() => {
-      expect(mockCreateCheckoutSession).toHaveBeenCalledWith('/motion/motion-123/edit/1');
+      expect(mockNavigate).toHaveBeenCalledWith('/motion/motion-123/preview', {
+        state: { llmFailed: true },
+      });
     });
+    expect(screen.queryByText(/60-day money-back guarantee/i)).toBeNull();
+    expect(screen.queryByText(/subscription is needed/i)).toBeNull();
   });
 
-  test('dismissing the paywall leaves a persistent banner that reopens it', async () => {
-    mockProcessWithLLM.mockRejectedValue({ response: { status: 402 } });
-    renderWithRouter();
-    await submitFinalStep();
-
-    fireEvent.click(await screen.findByRole('button', { name: /not now/i }));
-
-    expect(await screen.findByText(/subscription is needed/i)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: /subscribe to continue/i }));
-    expect(await screen.findByText(/60-day money-back guarantee/i)).toBeInTheDocument();
-  });
-
-  test('non-402 errors keep the llmFailed fallback to preview', async () => {
+  test('any other error takes the llmFailed fallback to preview with no paywall', async () => {
     mockProcessWithLLM.mockRejectedValue(new Error('llm exploded'));
     renderWithRouter();
     await submitFinalStep();
@@ -144,5 +104,6 @@ describe('GuidedIntake paywall', () => {
       });
     });
     expect(screen.queryByText(/60-day money-back guarantee/i)).toBeNull();
+    expect(screen.queryByText(/subscription is needed/i)).toBeNull();
   });
 });

@@ -396,6 +396,52 @@ describe('Dashboard', () => {
     });
   });
 
+  test('ready motion shows Ready to review link to its preview', async () => {
+    const mockMotions = [
+      {
+        id: 'motion-1',
+        motion_type: 'RFO',
+        case_caption: 'Drafted Motion',
+        status: 'ready_for_review',
+        created_at: '2024-01-01T10:00:00Z',
+        updated_at: '2024-01-01T11:00:00Z'
+      }
+    ];
+
+    motionAPI.list.mockResolvedValue(mockMotions);
+
+    renderWithRouter(<Dashboard />);
+
+    await waitFor(() => {
+      const reviewLink = screen.getByRole('link', { name: /Ready to review/i });
+      expect(reviewLink).toBeInTheDocument();
+      expect(reviewLink).toHaveAttribute('href', '/motion/motion-1/preview');
+    });
+  });
+
+  test('in-progress motion shows no Ready to review link', async () => {
+    const mockMotions = [
+      {
+        id: 'motion-2',
+        motion_type: 'RFO',
+        case_caption: 'Unfinished Motion',
+        status: 'in_progress',
+        created_at: '2024-01-01T10:00:00Z',
+        updated_at: '2024-01-01T11:00:00Z'
+      }
+    ];
+
+    motionAPI.list.mockResolvedValue(mockMotions);
+
+    renderWithRouter(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Unfinished Motion')).toBeInTheDocument();
+    });
+
+    expect(screen.queryByRole('link', { name: /Ready to review/i })).not.toBeInTheDocument();
+  });
+
   test('displays emergency protection link to /emergency', async () => {
     renderWithRouter(<Dashboard />);
 

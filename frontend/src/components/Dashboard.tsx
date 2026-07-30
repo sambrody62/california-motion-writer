@@ -5,28 +5,14 @@ import { motionAPI, profileAPI } from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import {
   DocumentTextIcon,
-  ClockIcon,
   UserIcon,
   ChatBubbleBottomCenterTextIcon,
   SparklesIcon,
   ArrowRightIcon,
   ShieldExclamationIcon
 } from '@heroicons/react/24/outline';
-import { format } from 'date-fns';
 import { DashboardActions } from './DashboardActions';
-
-interface Motion {
-  id: string;
-  motion_type: string;
-  case_caption: string;
-  case_number: string;
-  filing_date: string;
-  hearing_date: string;
-  hearing_time: string;
-  status: string;
-  created_at: string;
-  updated_at: string;
-}
+import { Motion, MotionListItem } from './MotionListItem';
 
 export const Dashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -74,23 +60,6 @@ export const Dashboard: React.FC = () => {
     } catch (error) {
       console.error('Failed to sign out:', error);
     }
-  };
-
-
-  const getStatusBadge = (status: string) => {
-    const statusColors: { [key: string]: string } = {
-      'draft': 'bg-gray-100 text-gray-800',
-      'in_progress': 'bg-yellow-100 text-yellow-800',
-      'ready_for_review': 'bg-primary-100 text-primary-800',
-      'complete': 'bg-green-100 text-green-800',
-      'filed': 'bg-success-600 text-white',
-    };
-
-    return (
-      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${statusColors[status] || 'bg-gray-100 text-gray-800'}`}>
-        {status.replace('_', ' ')}
-      </span>
-    );
   };
 
   return (
@@ -235,44 +204,7 @@ export const Dashboard: React.FC = () => {
             <div className="bg-white shadow overflow-hidden sm:rounded-md">
               <ul className="divide-y divide-gray-200">
                 {motions.map((motion) => (
-                  <li key={motion.id}>
-                    <a
-                      href="#"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigate(`/motion/${motion.id}`);
-                      }}
-                      className="block hover:bg-gray-50 px-4 py-4 sm:px-6"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center">
-                          <div className="flex-shrink-0">
-                            <DocumentTextIcon className="h-8 w-8 text-gray-400" />
-                          </div>
-                          <div className="ml-4">
-                            <div className="text-sm font-medium text-gray-900">
-                              {motion.case_caption || `${motion.motion_type} Motion`}
-                            </div>
-                            <div className="text-sm text-gray-500">
-                              Case #: {motion.case_number || 'Draft'}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-center space-x-4">
-                          {motion.hearing_date && (
-                            <div className="flex items-center text-sm text-gray-500">
-                              <ClockIcon className="flex-shrink-0 mr-1.5 h-4 w-4 text-gray-400" />
-                              Hearing: {format(new Date(motion.hearing_date), 'MMM d, yyyy')}
-                            </div>
-                          )}
-                          {getStatusBadge(motion.status)}
-                        </div>
-                      </div>
-                      <div className="mt-2 text-sm text-gray-500">
-                        Last updated: {format(new Date(motion.updated_at), 'MMM d, yyyy h:mm a')}
-                      </div>
-                    </a>
-                  </li>
+                  <MotionListItem key={motion.id} motion={motion} />
                 ))}
               </ul>
             </div>

@@ -4,21 +4,15 @@ import { motionAPI, documentAPI, evidenceAPI } from '../../services/api';
 import { DocumentTextIcon, ArrowDownTrayIcon, PencilIcon } from '@heroicons/react/20/solid';
 import { format } from 'date-fns';
 import { MotionPreviewBanners, FactCheck } from './MotionPreviewBanners';
-import { MotionPreviewDeclaration } from './MotionPreviewDeclaration';
 import { FilingChecklist } from './FilingChecklist';
 import { useCountyFilingInfo } from './useCountyFilingInfo';
+import { PreviewSections, MotionDraft } from './PreviewSections';
+import { PreviewWatermark } from './PreviewWatermark';
+import { PreviewPayCta } from './PreviewPayCta';
 import { downloadBlob } from '../../utils/downloadBlob';
-import { isPaywallError } from '../../services/billing';
+import { billingAPI, isPaywallError } from '../../services/billing';
 import { PaywallModal } from '../billing/PaywallModal';
 import { PaywallBanner } from '../billing/PaywallBanner';
-
-interface MotionDraft {
-  step_number: number;
-  step_name: string;
-  question_data: any;
-  llm_output: string | null;
-  is_complete?: boolean;
-}
 
 interface Motion {
   id: string;
@@ -54,13 +48,25 @@ export const MotionPreview: React.FC = () => {
   const [showPaywall, setShowPaywall] = useState(false);
   // Once the paywall has fired, a dismissal must leave a visible way back (C-4)
   const [paywallSeen, setPaywallSeen] = useState(false);
+  const [isEntitled, setIsEntitled] = useState(true);
 
   const llmFailed = locationState?.llmFailed === true;
   const hasLLMContent = drafts.some((draft) => !!draft.llm_output);
 
   useEffect(() => {
     loadMotionData();
+    loadBillingStatus();
   }, [motionId]);
+
+  const loadBillingStatus = async () => {
+    try {
+      const status = await billingAPI.getStatus();
+      setIsEntitled(status.is_entitled);
+    } catch {
+      // Fail-open: never degrade a paying user's view on a billing hiccup
+      setIsEntitled(true);
+    }
+  };
 
   const loadMotionData = async () => {
     try {
@@ -122,6 +128,14 @@ export const MotionPreview: React.FC = () => {
       </div>
     );
   }
+
+  const sections = (
+    <PreviewSections
+      drafts={drafts}
+      generatedText={motion?.generated_text ?? null}
+      onEditSection={editSection}
+    />
+  );
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
@@ -195,52 +209,20 @@ export const MotionPreview: React.FC = () => {
           </button>
         </div>
 
-        {/* Motion Sections */}
-        <div className="space-y-6">
-          {drafts.length === 0 && motion?.generated_text && (
-            <MotionPreviewDeclaration text={motion.generated_text} />
-          )}
-          {drafts.map((draft) => (
-            <div key={draft.step_number} className="bg-white shadow rounded-lg">
-              <div className="px-6 py-4 border-b border-gray-200">
-                <div className="flex justify-between items-center">
-                  <h3 className="text-lg font-medium text-gray-900">
-                    {draft.step_name}
-                  </h3>
-                  <button
-                    onClick={() => editSection(draft.step_number)}
-                    className="text-sm text-primary-600 hover:text-primary-500"
-                  >
-                    Edit
-                  </button>
-                </div>
-              </div>
-              <div className="px-6 py-4">
-                {draft.llm_output ? (
-                  <div className="prose max-w-none">
-                    <div className="whitespace-pre-wrap text-gray-700">
-                      {draft.llm_output}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    <div className="text-sm font-medium text-gray-500">Original Answers:</div>
-                    {Object.entries(draft.question_data).map(([key, value]) => (
-                      <div key={key} className="flex justify-between py-2 border-b border-gray-100">
-                        <span className="text-sm font-medium text-gray-600">
-                          {key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}:
-                        </span>
-                        <span className="text-sm text-gray-900">
-                          {typeof value === 'object' ? JSON.stringify(value) : String(value)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+        {/* Motion Sections — watermarked with a pay CTA until entitled (C-7) */}
+        {!isEntitled && (
+          <p className="mb-3 text-sm text-gray-600">
+            This is your motion. Read it through.
+          </p>
+        )}
+        {isEntitled ? (
+          sections
+        ) : (
+          <PreviewWatermark>{sections}</PreviewWatermark>
+        )}
+        {!isEntitled && (
+          <PreviewPayCta onSubscribe={() => setShowPaywall(true)} />
+        )}
 
         {/* Confirmed evidence note */}
         <p className="mt-6 text-sm text-gray-500 text-center">

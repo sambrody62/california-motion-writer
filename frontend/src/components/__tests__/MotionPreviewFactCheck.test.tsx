@@ -39,6 +39,16 @@ jest.mock('../../services/api', () => ({
   },
 }));
 
+const mockGetStatus = jest.fn();
+
+jest.mock('../../services/billing', () => ({
+  billingAPI: {
+    getStatus: (...args: any[]) => mockGetStatus(...args),
+    createCheckoutSession: jest.fn(),
+  },
+  isPaywallError: (error: any) => error?.response?.status === 402,
+}));
+
 const mockMotion = {
   id: 'motion-123',
   motion_type: 'RFO',
@@ -76,6 +86,7 @@ describe('MotionPreview fact-check banner', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockGetDrafts.mockResolvedValue([]);
+    mockGetStatus.mockResolvedValue({ status: 'active', is_entitled: true });
   });
 
   test('renders the heading with the correction count and each message', async () => {

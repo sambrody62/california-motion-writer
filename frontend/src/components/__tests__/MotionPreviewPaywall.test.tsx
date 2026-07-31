@@ -131,9 +131,9 @@ describe('MotionPreview paywall', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /not now/i }));
 
-    expect(await screen.findByText(/subscription is needed/i)).toBeInTheDocument();
+    expect(await screen.findByText(/payment is needed/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /subscribe to continue/i }));
+    fireEvent.click(screen.getByRole('button', { name: /continue to payment/i }));
     expect(await screen.findByText(/60-day money-back guarantee/i)).toBeInTheDocument();
   });
 

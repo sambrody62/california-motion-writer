@@ -34,7 +34,7 @@ test('renders offer copy when open', () => {
   render(<PaywallModal isOpen onClose={jest.fn()} returnTo="/dashboard" />);
 
   expect(screen.getByText('$499')).toBeInTheDocument();
-  expect(screen.getByText(/\$99\/month/i)).toBeInTheDocument();
+  expect(screen.getByText(/two monthly payments of \$99/i)).toBeInTheDocument();
   expect(screen.getByText(/60-day money-back guarantee/i)).toBeInTheDocument();
   expect(screen.getByText(/guided session/i)).toBeInTheDocument();
 });
@@ -79,6 +79,11 @@ test('bullets describe what $499 buys under preview-before-pay', () => {
   expect(
     screen.queryByText(/intake, gameplan, and evidence tools stay free/i)
   ).not.toBeInTheDocument();
+  // Installment plan: no open-ended subscription, so no "cancel anytime"
+  expect(screen.queryByText(/cancel anytime/i)).not.toBeInTheDocument();
+  expect(
+    screen.getByText(/billing ends by itself after the third payment/i)
+  ).toBeInTheDocument();
 });
 
 test('renders nothing when closed', () => {
@@ -140,11 +145,12 @@ test('focus moves inside the dialog on open', async () => {
   await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
 });
 
-test('states the first-invoice total before the Stripe handoff', () => {
+test('states the installment structure before the Stripe handoff', () => {
   render(<PaywallModal isOpen onClose={jest.fn()} returnTo="/dashboard" />);
 
-  expect(screen.getByText(/first charge today: \$598/i)).toBeInTheDocument();
-  expect(screen.getByText(/\$499 \+ \$99/)).toBeInTheDocument();
+  expect(screen.getByText(/today: \$499/i)).toBeInTheDocument();
+  expect(screen.getByText(/\$697 total/i)).toBeInTheDocument();
+  expect(screen.getByText(/billing stops automatically/i)).toBeInTheDocument();
 });
 
 test('guarantee is the lead line above the price', () => {

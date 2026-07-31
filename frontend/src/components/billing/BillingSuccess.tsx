@@ -62,15 +62,17 @@ export const BillingSuccess: React.FC<BillingSuccessProps> = ({ pollIntervalMs =
         {phase === 'activating' && (
           <div role="status" aria-live="polite">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto mb-4"></div>
-            <p className="text-gray-700 text-lg">Activating your subscription…</p>
+            <p className="text-gray-700 text-lg">Confirming your payment…</p>
           </div>
         )}
         {phase === 'active' && (
           <>
-            <h2 className="text-2xl font-semibold text-gray-900">You're subscribed!</h2>
+            <h2 className="text-2xl font-semibold text-gray-900">You're all set</h2>
             <p className="mt-2 text-sm text-gray-600">
-              Motion drafting and PDF export are now unlocked. Remember: you're covered by our
-              60-day money-back guarantee.
+              Your $499 payment went through — PDF export is now unlocked. Two monthly
+              payments of $99 complete your $697 total, then billing stops automatically
+              and your access stays on. Remember: you're covered by our 60-day
+              money-back guarantee.
             </p>
             {schedulingUrl && (
               <a

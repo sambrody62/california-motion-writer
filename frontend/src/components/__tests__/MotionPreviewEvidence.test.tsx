@@ -44,6 +44,16 @@ jest.mock('../../services/api', () => ({
   },
 }));
 
+const mockGetStatus = jest.fn();
+
+jest.mock('../../services/billing', () => ({
+  billingAPI: {
+    getStatus: (...args: any[]) => mockGetStatus(...args),
+    createCheckoutSession: jest.fn(),
+  },
+  isPaywallError: (error: any) => error?.response?.status === 402,
+}));
+
 import { MotionPreview } from '../motion/MotionPreview';
 
 const mockMotion = {
@@ -94,6 +104,7 @@ describe('MotionPreview — evidence section', () => {
     });
     mockGetMotion.mockResolvedValue(mockMotion);
     mockGetDrafts.mockResolvedValue([]);
+    mockGetStatus.mockResolvedValue({ status: 'active', is_entitled: true });
     mockEvidenceList.mockResolvedValue(twoEvidence);
   });
 

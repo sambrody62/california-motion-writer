@@ -467,3 +467,35 @@ passed / 3 xfailed, frontend 324 passed).
 Remaining code items: C-7 watermarked preview; CI infra debt (forms
 fixtures + docker health check); llm_service.py split (>300); website v2
 (style tiles first); panel smoke tests (legal A/B, marketing B).
+
+## S18 — C-7 preview-before-pay (2026-07-31, branch fix/preview-before-pay)
+The ruled product change (2026-07-27 design session): drafting is FREE, users
+see a watermarked preview, the paywall gates the clean-PDF download. Executed
+as 5 parallel worktree tracks (disjoint files, TDD, one commit each), merged
+conflict-free:
+- T1 backend: require_active_subscription removed from the llm router
+  (5e52c54); documents (4 refs) + chat-pdf (3 refs) gates untouched;
+  gate-mechanics tests repointed to generate-pdf-sync.
+- T2 MotionPreview (11f8aeb): billingAPI.getStatus on mount (fail-open =
+  entitled on error); unentitled users get the aria-hidden "PREVIEW — not for
+  filing" overlay (PreviewWatermark), the "This is your motion. Read it
+  through." beat, and PreviewPayCta; sections extracted to PreviewSections
+  (MotionPreview now 284 lines).
+- T3 GuidedIntake (b8a0ba3): intake paywall path deleted — every LLM failure
+  takes the llmFailed fallback to preview.
+- T4 PaywallModal (fa1c4f9): title "Download your motion, ready to file";
+  Lindsay refund clarification verbatim under the guarantee; bullets describe
+  the download gate.
+- T5 Dashboard (ad7c4a6): "Ready to review" link to /motion/{id}/preview when
+  status == ready_for_review (set by llm.py only after all sections draft);
+  motion <li> extracted to MotionListItem.
+Suites: backend 660 passed / 3 xfailed, frontend 332 passed. Live E2E
+(scratch SQLite, mock LLM, BILLING_ENABLED=true): unsubscribed
+process-motion → 200 + ready_for_review + llm_output present;
+generate-pdf-sync → 402 subscription_required.
+Open items:
+- [ ] "Exact court format" page-image toggle (deferred by owner 2026-07-30;
+      needs a PDF→image path, e.g. pypdfium2 — permissive license)
+- [ ] Website copy still says paywall gates drafting in places — recheck
+      website/ + /sample watermarked packet asset
+- [ ] Demo video recorded now that preview-before-pay landed (website plan)

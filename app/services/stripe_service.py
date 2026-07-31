@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.subscription import Subscription
 from app.models.user import User
+from app.services.stripe_installments import TRIAL_PERIOD_DAYS
 
 logger = logging.getLogger(__name__)
 
@@ -80,12 +81,13 @@ async def create_checkout_session(
         mode="subscription",
         customer=row.stripe_customer_id,
         client_reference_id=str(user.id),
-        # One-time setup fee joins the first invoice; the recurring price
-        # defines the ongoing subscription
+        # One-time setup fee bills today; the trial defers the $99 price so
+        # the two installments start 30 days out (capped by the schedule)
         line_items=[
             {"price": settings.STRIPE_SETUP_PRICE_ID, "quantity": 1},
             {"price": settings.STRIPE_PRICE_ID, "quantity": 1},
         ],
+        subscription_data={"trial_period_days": TRIAL_PERIOD_DAYS},
         success_url=(
             f"{settings.FRONTEND_URL}/#/billing/success"
             f"?session_id={{CHECKOUT_SESSION_ID}}&return_to={path}"

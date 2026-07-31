@@ -88,6 +88,8 @@ async def test_create_checkout_session_builds_urls(
         {"price": "price_setup", "quantity": 1},
         {"price": "price_test", "quantity": 1},
     ]
+    # 30-day trial defers the $99 installments: today's invoice is $499 only
+    assert kwargs["subscription_data"] == {"trial_period_days": 30}
     assert "#/billing/success?session_id={CHECKOUT_SESSION_ID}" in kwargs["success_url"]
     assert "return_to=/motion/1/preview" in kwargs["success_url"]
     # Cancel keeps the same return context as success (C-6)

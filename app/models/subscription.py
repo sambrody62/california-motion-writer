@@ -31,6 +31,11 @@ class Subscription(Base):
     current_period_end = Column(DateTime(timezone=True))
     cancel_at_period_end = Column(Boolean, nullable=False, default=False)
 
+    # Set once the installment schedule completes ($499 + 2×$99 paid) —
+    # entitlement survives the subscription's terminal "canceled" status.
+    # Nullable: added via schema_upgrades; legacy rows read NULL (falsy).
+    paid_in_full = Column(Boolean, default=False)
+
     # Stripe event.created of the last applied webhook event — guards
     # against out-of-order delivery regressing newer state
     last_event_created = Column(BigInteger)

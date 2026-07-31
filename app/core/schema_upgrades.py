@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 # (table, column, SQL type) — append-only
 COLUMN_UPGRADES: List[Tuple[str, str, str]] = [
     ("motions", "fact_check", "JSON"),
+    ("subscriptions", "paid_in_full", "BOOLEAN"),
 ]
 
 

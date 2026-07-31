@@ -207,6 +207,19 @@ async def apply_stripe_event(db: AsyncSession, event: dict) -> None:
         _apply_snapshot(row, obj)
         row.last_event_created = event_created
         await db.commit()
+    elif event_type == "subscription_schedule.completed":
+        # All installments paid ($499 + 2×$99) — access stays on even though
+        # the schedule cancels the underlying subscription
+        row = await _get_by_customer(db, obj.get("customer"))
+        if row is None:
+            logger.warning("Stripe schedule completed for unknown customer %s", obj.get("customer"))
+            return
+        if _is_stale(row, event_created):
+            return
+        row.paid_in_full = True
+        row.last_event_created = event_created
+        await db.commit()
+        logger.info("Customer %s paid in full — permanent entitlement", obj.get("customer"))
     elif event_type == "invoice.payment_failed":
         if not obj.get("subscription"):
             return

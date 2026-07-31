@@ -19,7 +19,11 @@ ENTITLED_STATUSES = {"active", "trialing", "past_due"}
 
 
 def is_entitled(subscription: Subscription | None) -> bool:
-    return subscription is not None and subscription.status in ENTITLED_STATUSES
+    if subscription is None:
+        return False
+    # paid_in_full: the $697 installment plan finished — the schedule cancels
+    # the Stripe subscription, but access stays on permanently
+    return bool(subscription.paid_in_full) or subscription.status in ENTITLED_STATUSES
 
 
 async def require_active_subscription(

@@ -31,7 +31,7 @@ async def _register_and_login(client: AsyncClient) -> dict:
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
-async def _set_subscription(session_maker, status: str):
+async def _set_subscription(session_maker, status: str, paid_in_full: bool = False):
     async with session_maker() as session:
         result = await session.execute(
             select(User).where(User.email == "payer@example.com")
@@ -44,9 +44,15 @@ async def _set_subscription(session_maker, status: str):
         ).scalar_one_or_none()
         if existing:
             existing.status = status
+            existing.paid_in_full = paid_in_full
         else:
             session.add(
-                Subscription(user_id=user.id, stripe_customer_id="cus_test", status=status)
+                Subscription(
+                    user_id=user.id,
+                    stripe_customer_id="cus_test",
+                    status=status,
+                    paid_in_full=paid_in_full,
+                )
             )
         await session.commit()
 
@@ -57,6 +63,15 @@ def test_is_entitled_truth_table():
         assert is_entitled(Subscription(status=status)) is False, status
     for status in ("active", "trialing", "past_due"):
         assert is_entitled(Subscription(status=status)) is True, status
+
+
+def test_paid_in_full_entitles_any_status():
+    # $697 installment plan completed: the schedule cancels the subscription
+    # but access stays on
+    for status in ("canceled", "incomplete", "unpaid"):
+        assert is_entitled(Subscription(status=status, paid_in_full=True)) is True, status
+    for falsy in (False, None):
+        assert is_entitled(Subscription(status="canceled", paid_in_full=falsy)) is False
 
 
 GATED_CALLS = [
@@ -108,6 +123,17 @@ async def test_canceled_subscription_gets_402(client_with_db, monkeypatch):
         "/api/v1/documents/generate-pdf-sync", headers=headers, json=PDF_BODY
     )
     assert response.status_code == 402
+
+
+async def test_paid_in_full_canceled_subscription_passes_gate(client_with_db, monkeypatch):
+    monkeypatch.setenv("BILLING_ENABLED", "true")
+    client, session_maker = client_with_db
+    headers = await _register_and_login(client)
+    await _set_subscription(session_maker, "canceled", paid_in_full=True)
+    response = await client.post(
+        "/api/v1/documents/generate-pdf-sync", headers=headers, json=PDF_BODY
+    )
+    assert response.status_code != 402
 
 
 async def test_gate_disabled_by_default_flag(client_with_db):

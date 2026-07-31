@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.subscription import Subscription
 from app.models.user import User
-from app.services.stripe_installments import TRIAL_PERIOD_DAYS
+from app.services.stripe_installments import TRIAL_PERIOD_DAYS, ensure_installment_schedule
 
 logger = logging.getLogger(__name__)
 
@@ -179,6 +179,7 @@ async def apply_stripe_event(db: AsyncSession, event: dict) -> None:
         if _is_stale(row, event_created):
             return
         subscription_id = obj.get("subscription")
+        sub_obj = None
         if subscription_id:
             row.stripe_subscription_id = subscription_id
             _stripe_ready()
@@ -187,6 +188,11 @@ async def apply_stripe_event(db: AsyncSession, event: dict) -> None:
             _apply_snapshot(row, sub_obj)
         row.last_event_created = event_created
         await db.commit()
+        if sub_obj:
+            # After the snapshot lands: cap billing at the 2 installments.
+            # A failure here 500s the webhook; Stripe retries and the
+            # equal-created replay passes the stale guard and re-runs this.
+            await asyncio.to_thread(ensure_installment_schedule, sub_obj)
     elif event_type in (
         "customer.subscription.created",
         "customer.subscription.updated",

@@ -110,6 +110,25 @@ async def test_replayed_event_is_harmless(client_with_db, webhook_secret):
     assert await _row_status(session_maker) == "active"
 
 
+async def test_schedule_completed_sets_paid_in_full(client_with_db, webhook_secret):
+    client, session_maker = client_with_db
+    await _seed_subscription(session_maker, status="active")
+    payload = json.dumps({
+        "id": "evt_2",
+        "object": "event",
+        "type": "subscription_schedule.completed",
+        "created": 300,
+        "data": {"object": {"id": "sub_sched_1", "customer": "cus_1"}},
+    }).encode()
+    response = await client.post(
+        WEBHOOK_PATH, content=payload, headers={"stripe-signature": _sign(payload)}
+    )
+    assert response.status_code == 200
+    async with session_maker() as session:
+        row = (await session.execute(select(Subscription))).scalar_one()
+        assert row.paid_in_full is True
+
+
 async def test_stale_event_does_not_regress(client_with_db, webhook_secret):
     client, session_maker = client_with_db
     await _seed_subscription(session_maker)

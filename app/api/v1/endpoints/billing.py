@@ -34,6 +34,7 @@ def _status_payload(subscription: Optional[Subscription]) -> dict:
             else None
         ),
         "cancel_at_period_end": bool(subscription.cancel_at_period_end) if subscription else False,
+        "paid_in_full": bool(subscription.paid_in_full) if subscription else False,
     }
 
 

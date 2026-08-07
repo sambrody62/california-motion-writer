@@ -22,6 +22,7 @@ async def test_subscription_defaults(test_db: AsyncSession, test_user: User):
     assert sub.price_id is None
     assert sub.current_period_end is None
     assert sub.cancel_at_period_end is False
+    assert sub.paid_in_full is False
     assert sub.last_event_created is None
     assert sub.created_at is not None
     assert sub.updated_at is not None

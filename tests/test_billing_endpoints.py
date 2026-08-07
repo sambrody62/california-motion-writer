@@ -118,6 +118,7 @@ async def test_status_no_subscription(client_with_db):
         "is_entitled": False,
         "current_period_end": None,
         "cancel_at_period_end": False,
+        "paid_in_full": False,
     }
 
 
@@ -130,6 +131,19 @@ async def test_status_reflects_subscription(client_with_db, status, entitled):
     body = response.json()
     assert body["status"] == status
     assert body["is_entitled"] is entitled
+
+
+async def test_status_paid_in_full_canceled_is_entitled(client_with_db):
+    # Installment plan completed: schedule canceled the subscription,
+    # access stays on
+    client, session_maker = client_with_db
+    headers = await _register_and_login(client)
+    await _add_subscription(session_maker, status="canceled", paid_in_full=True)
+    response = await client.get("/api/v1/billing/status", headers=headers)
+    body = response.json()
+    assert body["status"] == "canceled"
+    assert body["paid_in_full"] is True
+    assert body["is_entitled"] is True
 
 
 async def test_verify_session_syncs_subscription(client_with_db, monkeypatch):

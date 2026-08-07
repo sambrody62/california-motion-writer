@@ -51,7 +51,7 @@ jest.mock('../../services/billing', () => ({
 }));
 
 const WATERMARK = 'PREVIEW — not for filing';
-const BEAT_LINE = 'This is your motion. Read it through.';
+const BEAT_LINE = "Here's how your motion begins — in your words.";
 
 const mockMotion = {
   id: 'motion-123',

@@ -44,7 +44,7 @@ describe('BillingSuccess', () => {
 
     renderSuccess();
 
-    expect(await screen.findByText(/subscribed/i)).toBeInTheDocument();
+    expect(await screen.findByText(/you're all set/i)).toBeInTheDocument();
     expect(mockVerifySession).toHaveBeenCalledWith('cs_1');
     expect(mockGetStatus).not.toHaveBeenCalled();
     expect(screen.getByRole('link', { name: /schedule/i })).toHaveAttribute(
@@ -61,7 +61,7 @@ describe('BillingSuccess', () => {
 
     renderSuccess();
 
-    expect(await screen.findByText(/subscribed/i)).toBeInTheDocument();
+    expect(await screen.findByText(/you're all set/i)).toBeInTheDocument();
     expect(mockGetStatus).toHaveBeenCalledTimes(2);
   });
 

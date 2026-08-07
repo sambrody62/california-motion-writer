@@ -9,8 +9,9 @@ from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.core.database import Database
 
-# Registers all models (incl. Motion) on Base.metadata
+# Registers all models (incl. Motion, Subscription) on Base.metadata
 import app.models.motion  # noqa: F401
+import app.models.subscription  # noqa: F401
 
 pytestmark = pytest.mark.asyncio
 
@@ -46,6 +47,22 @@ async def test_create_tables_adds_fact_check_to_legacy_motions_table():
 
     columns = await _motions_columns(engine)
     assert "fact_check" in columns
+    await engine.dispose()
+
+
+async def test_create_tables_adds_paid_in_full_to_legacy_subscriptions_table():
+    """A subscriptions table created before paid_in_full existed gets it added."""
+    database, engine = await _database_with_engine()
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("CREATE TABLE subscriptions (id VARCHAR(36) NOT NULL PRIMARY KEY)")
+        )
+    await database.create_tables()
+
+    async with engine.connect() as conn:
+        rows = await conn.execute(text("PRAGMA table_info(subscriptions)"))
+        columns = {row[1] for row in rows}
+    assert "paid_in_full" in columns
     await engine.dispose()
 
 

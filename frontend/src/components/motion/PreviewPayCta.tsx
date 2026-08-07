@@ -12,7 +12,8 @@ interface PreviewPayCtaProps {
 export const PreviewPayCta: React.FC<PreviewPayCtaProps> = ({ onSubscribe }) => (
   <div className="mt-6 rounded-md border border-amber-300 bg-amber-50 p-5">
     <h3 className="text-base font-semibold text-amber-900">
-      When you're ready to file, $499 covers everything you need.
+      When you're ready to file, it's $499 today — then two monthly payments
+      of $99. $697 total, then billing stops.
     </h3>
     <ul className="mt-3 space-y-1.5 text-sm text-amber-800">
       <li>✓ A clean, filing-ready PDF download — no watermark</li>

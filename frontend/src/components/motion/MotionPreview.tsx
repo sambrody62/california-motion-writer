@@ -7,7 +7,7 @@ import { MotionPreviewBanners, FactCheck } from './MotionPreviewBanners';
 import { FilingChecklist } from './FilingChecklist';
 import { useCountyFilingInfo } from './useCountyFilingInfo';
 import { PreviewSections, MotionDraft } from './PreviewSections';
-import { PreviewWatermark } from './PreviewWatermark';
+import { PreviewSample } from './PreviewSample';
 import { PreviewPayCta } from './PreviewPayCta';
 import { downloadBlob } from '../../utils/downloadBlob';
 import { billingAPI, isPaywallError } from '../../services/billing';
@@ -209,16 +209,20 @@ export const MotionPreview: React.FC = () => {
           </button>
         </div>
 
-        {/* Motion Sections — watermarked with a pay CTA until entitled (C-7) */}
+        {/* Motion Sections — unpaid users see a watermarked opening sample */}
         {!isEntitled && (
           <p className="mb-3 text-sm text-gray-600">
-            This is your motion. Read it through.
+            Here's how your motion begins — in your words.
           </p>
         )}
         {isEntitled ? (
           sections
         ) : (
-          <PreviewWatermark>{sections}</PreviewWatermark>
+          <PreviewSample
+            drafts={drafts}
+            generatedText={motion?.generated_text ?? null}
+            onEditSection={editSection}
+          />
         )}
         {!isEntitled && (
           <PreviewPayCta onSubscribe={() => setShowPaywall(true)} />

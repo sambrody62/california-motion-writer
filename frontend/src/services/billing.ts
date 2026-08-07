@@ -5,6 +5,7 @@ export interface BillingStatus {
   is_entitled: boolean;
   current_period_end: string | null;
   cancel_at_period_end: boolean;
+  paid_in_full: boolean;
 }
 
 export const billingAPI = {

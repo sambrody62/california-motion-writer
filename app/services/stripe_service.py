@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.subscription import Subscription
 from app.models.user import User
+from app.services.stripe_installments import TRIAL_PERIOD_DAYS, ensure_installment_schedule
 
 logger = logging.getLogger(__name__)
 
@@ -80,12 +81,13 @@ async def create_checkout_session(
         mode="subscription",
         customer=row.stripe_customer_id,
         client_reference_id=str(user.id),
-        # One-time setup fee joins the first invoice; the recurring price
-        # defines the ongoing subscription
+        # One-time setup fee bills today; the trial defers the $99 price so
+        # the two installments start 30 days out (capped by the schedule)
         line_items=[
             {"price": settings.STRIPE_SETUP_PRICE_ID, "quantity": 1},
             {"price": settings.STRIPE_PRICE_ID, "quantity": 1},
         ],
+        subscription_data={"trial_period_days": TRIAL_PERIOD_DAYS},
         success_url=(
             f"{settings.FRONTEND_URL}/#/billing/success"
             f"?session_id={{CHECKOUT_SESSION_ID}}&return_to={path}"
@@ -177,6 +179,7 @@ async def apply_stripe_event(db: AsyncSession, event: dict) -> None:
         if _is_stale(row, event_created):
             return
         subscription_id = obj.get("subscription")
+        sub_obj = None
         if subscription_id:
             row.stripe_subscription_id = subscription_id
             _stripe_ready()
@@ -185,6 +188,11 @@ async def apply_stripe_event(db: AsyncSession, event: dict) -> None:
             _apply_snapshot(row, sub_obj)
         row.last_event_created = event_created
         await db.commit()
+        if sub_obj:
+            # After the snapshot lands: cap billing at the 2 installments.
+            # A failure here 500s the webhook; Stripe retries and the
+            # equal-created replay passes the stale guard and re-runs this.
+            await asyncio.to_thread(ensure_installment_schedule, sub_obj)
     elif event_type in (
         "customer.subscription.created",
         "customer.subscription.updated",
@@ -199,6 +207,19 @@ async def apply_stripe_event(db: AsyncSession, event: dict) -> None:
         _apply_snapshot(row, obj)
         row.last_event_created = event_created
         await db.commit()
+    elif event_type == "subscription_schedule.completed":
+        # All installments paid ($499 + 2×$99) — access stays on even though
+        # the schedule cancels the underlying subscription
+        row = await _get_by_customer(db, obj.get("customer"))
+        if row is None:
+            logger.warning("Stripe schedule completed for unknown customer %s", obj.get("customer"))
+            return
+        if _is_stale(row, event_created):
+            return
+        row.paid_in_full = True
+        row.last_event_created = event_created
+        await db.commit()
+        logger.info("Customer %s paid in full — permanent entitlement", obj.get("customer"))
     elif event_type == "invoice.payment_failed":
         if not obj.get("subscription"):
             return

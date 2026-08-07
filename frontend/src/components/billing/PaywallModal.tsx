@@ -41,15 +41,15 @@ export const PaywallModal: React.FC<PaywallModalProps> = ({ isOpen, onClose, ret
           </p>
           <p className="mt-2 text-3xl font-bold text-gray-900">$499</p>
           <p className="text-sm text-gray-600">
-            First charge today: $598 ($499 + $99 first month). Then $99/month
-            while you need us.
+            Today: $499. Then two monthly payments of $99 — $697 total, and
+            billing stops automatically. Your access stays on.
           </p>
           <ul className="mt-4 space-y-2 text-sm text-gray-700">
             <li>✓ Download your clean, filing-ready PDF — no watermark</li>
             <li>✓ County filing checklist and next steps</li>
             <li>✓ Includes a 1-on-1 guided session to walk through the process together</li>
             <li>✓ Drafting and preview stay free — pay only to file</li>
-            <li>✓ Cancel anytime</li>
+            <li>✓ Billing ends by itself after the third payment — access stays on</li>
           </ul>
           {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
           <div className="mt-6 flex flex-col gap-2">

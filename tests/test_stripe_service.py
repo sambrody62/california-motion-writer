@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.entitlements import is_entitled
 from app.models.subscription import Subscription
 from app.models.user import User
 from app.services.stripe_service import (
@@ -88,6 +89,8 @@ async def test_create_checkout_session_builds_urls(
         {"price": "price_setup", "quantity": 1},
         {"price": "price_test", "quantity": 1},
     ]
+    # 30-day trial defers the $99 installments: today's invoice is $499 only
+    assert kwargs["subscription_data"] == {"trial_period_days": 30}
     assert "#/billing/success?session_id={CHECKOUT_SESSION_ID}" in kwargs["success_url"]
     assert "return_to=/motion/1/preview" in kwargs["success_url"]
     # Cancel keeps the same return context as success (C-6)
@@ -168,13 +171,16 @@ async def test_checkout_completed_links_and_retrieves(
             }
         },
     }
-    with patch("app.services.stripe_service.stripe.Subscription.retrieve") as retrieve:
+    with patch("app.services.stripe_service.stripe.Subscription.retrieve") as retrieve, \
+         patch("app.services.stripe_service.ensure_installment_schedule") as ensure:
         retrieve.return_value = _sub_object(sub_id="sub_9")
         await apply_stripe_event(test_db, event)
 
     row = (await test_db.execute(select(Subscription))).scalar_one()
     assert row.stripe_subscription_id == "sub_9"
     assert row.status == "active"
+    # The $99 installments get capped at 2 right after checkout
+    ensure.assert_called_once_with(retrieve.return_value)
 
 
 async def test_replay_same_event_is_noop(test_db: AsyncSession, test_user: User):
@@ -200,6 +206,50 @@ async def test_unknown_customer_tolerated(test_db: AsyncSession, test_user: User
     # No row exists at all — must not raise (webhook returns 200 so Stripe stops retrying)
     await apply_stripe_event(test_db, _sub_event(customer="cus_nobody"))
     assert (await test_db.execute(select(Subscription))).scalar_one_or_none() is None
+
+
+def _schedule_event(created=800, customer="cus_1"):
+    return {
+        "type": "subscription_schedule.completed",
+        "created": created,
+        "data": {"object": {"id": "sub_sched_1", "customer": customer}},
+    }
+
+
+async def test_schedule_completed_sets_paid_in_full(test_db: AsyncSession, test_user: User):
+    await _make_row(test_db, test_user, status="active")
+    await apply_stripe_event(test_db, _schedule_event(created=800))
+    row = (await test_db.execute(select(Subscription))).scalar_one()
+    assert row.paid_in_full is True
+    assert row.last_event_created == 800
+
+
+async def test_schedule_completed_then_deleted_keeps_entitlement(
+    test_db: AsyncSession, test_user: User
+):
+    # The schedule's terminal cancel must not revoke a paid-in-full user
+    await _make_row(test_db, test_user, status="active")
+    await apply_stripe_event(test_db, _schedule_event(created=800))
+    await apply_stripe_event(
+        test_db, _sub_event("customer.subscription.deleted", created=900, status="canceled")
+    )
+    row = (await test_db.execute(select(Subscription))).scalar_one()
+    assert row.status == "canceled"
+    assert is_entitled(row) is True
+
+
+async def test_schedule_completed_unknown_customer_tolerated(
+    test_db: AsyncSession, test_user: User
+):
+    await apply_stripe_event(test_db, _schedule_event(customer="cus_nobody"))
+    assert (await test_db.execute(select(Subscription))).scalar_one_or_none() is None
+
+
+async def test_schedule_completed_stale_event_skipped(test_db: AsyncSession, test_user: User):
+    await _make_row(test_db, test_user, status="active", last_event_created=900)
+    await apply_stripe_event(test_db, _schedule_event(created=800))
+    row = (await test_db.execute(select(Subscription))).scalar_one()
+    assert not row.paid_in_full
 
 
 async def test_period_end_item_level_fallback(test_db: AsyncSession, test_user: User):

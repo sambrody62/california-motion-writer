@@ -527,3 +527,34 @@ CI=false build compiles. Banned-phrase sweep clean outside gated files
 Open items:
 - [ ] Flip REACT_APP_GAMEPLAN_ENABLED=true only after attorney rules on Q6
 - [ ] P25 remainder: BillingCanceled.tsx "subscribe" wording
+
+## S20 — P22: PR #14 merged + Stripe test-clock QA (2026-08-06)
+Merged PR #14 (437a5ec; local suites green — CI red is pre-existing P14 debt).
+QA env: uvicorn on 8001 (8000 held by another project's Docker), stripe listen
+(CLI 1.45.1 via GitHub binary — brew blocked by outdated CLT), local.db.
+
+QA found and fixed 3 real bugs unit tests missed (mocks used plain dicts):
+- PR #15 stripe>=15 SDK objects aren't dicts — .get() 500ed every
+  checkout.session.completed before the schedule was created; .to_dict() at
+  the 4 SDK boundaries; mocks now use construct_from SDK objects.
+- PR #16 phases[iterations] removed in Stripe API 2025-03-31+ (SDK pins
+  2026-06-24.dahlia) — schedule modify 400ed; now duration={month, 2}.
+- PR #18 stale-event guard blocked idempotent side effects on retried
+  deliveries: a failed checkout webhook would NEVER cap billing ($99 forever)
+  once any newer subscription event landed; same race could block
+  paid_in_full via the schedule's own subscription.deleted. Cap and
+  paid_in_full now run on every delivery; snapshots stay guarded.
+
+| # | Check | Observed | Pass |
+|---|-------|----------|------|
+| 1 | Checkout bills $499 only | session amount_total 49900; single paid invoice in_1U1c39DMovrH2tcZtEjjGvhx 49900 (subscription_create); DB trialing; is_entitled true | ✅ |
+| 2 | Schedule shape | sub_sched_1U1cJeDMovrH2tcZ8CihSsl4 (real webhook path, incl. 500→retry recovery) + sub_sched_1U1iZqDMovrH2tcZ9CYFFv2Q (direct fn, replay no-op): end_behavior=cancel, phase 1 = $99 price × 2 months (trial end 09-06 → 11-06) | ✅ |
+| 3 | Clock +31d/+61d/+92d | invoices 0 / 9900 / 9900 — exactly two $99, no third | ✅ |
+| 4 | Completion | schedule completed → subscription_schedule.completed + customer.subscription.deleted forwarded → DB canceled + paid_in_full=1; /billing/status is_entitled:true — $697 cap, access stays on | ✅ |
+| 5 | Cancel early mid-trial | sub_1U1c3CDMovrH2tcZSdBC7cSq canceled → DB canceled|0; is_entitled:false | ✅ |
+
+IDs: Track A cus_V1fGNoZMh75tnG · Track B clock_1U1iWbDMovrH2tcZywWcnDp4
+(deleted post-QA) / cus_V1m4IUTqAPxeSW / sub_1U1iZKDMovrH2tcZdlDYf26o.
+Checkout completed headlessly (Playwright + 4242) — checkout page visually
+confirmed "$499.00, then $99.00 per month, 30 days free".
+Ops (P7 reminder): LIVE webhook must enable subscription_schedule.completed.

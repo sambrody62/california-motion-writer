@@ -145,7 +145,8 @@ def _is_stale(row: Subscription, event_created: int) -> bool:
 async def sync_from_checkout_session(db: AsyncSession, user: User, session_id: str) -> Subscription:
     """Server-side sync right after the Checkout redirect, before the webhook lands."""
     _stripe_ready()
-    session = await asyncio.to_thread(stripe.checkout.Session.retrieve, session_id)
+    # .to_dict(): stripe>=15 SDK objects have no dict interface (.get crashes)
+    session = (await asyncio.to_thread(stripe.checkout.Session.retrieve, session_id)).to_dict()
     if session.get("client_reference_id") != str(user.id):
         raise HTTPException(
             status_code=403,
@@ -157,7 +158,7 @@ async def sync_from_checkout_session(db: AsyncSession, user: User, session_id: s
         db.add(row)
     subscription_id = session.get("subscription")
     if subscription_id:
-        sub_obj = await asyncio.to_thread(stripe.Subscription.retrieve, subscription_id)
+        sub_obj = (await asyncio.to_thread(stripe.Subscription.retrieve, subscription_id)).to_dict()
         _apply_snapshot(row, sub_obj)
     await db.commit()
     await db.refresh(row)
@@ -183,8 +184,11 @@ async def apply_stripe_event(db: AsyncSession, event: dict) -> None:
         if subscription_id:
             row.stripe_subscription_id = subscription_id
             _stripe_ready()
-            # Live retrieve is always-current, immune to event ordering
-            sub_obj = await asyncio.to_thread(stripe.Subscription.retrieve, subscription_id)
+            # Live retrieve is always-current, immune to event ordering.
+            # .to_dict(): stripe>=15 SDK objects have no dict interface
+            sub_obj = (
+                await asyncio.to_thread(stripe.Subscription.retrieve, subscription_id)
+            ).to_dict()
             _apply_snapshot(row, sub_obj)
         row.last_event_created = event_created
         await db.commit()

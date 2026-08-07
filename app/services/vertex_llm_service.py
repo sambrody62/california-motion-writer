@@ -38,9 +38,9 @@ class VertexLLMService:
         """Generate response using Vertex AI"""
         try:
             # Build the full prompt with system context
-            full_prompt = f"""You are a legal writing assistant specializing in California family law.
-            Help users understand what forms they need and create a legal strategy.
-            Be helpful but do not provide legal advice.
+            full_prompt = f"""You are a document-preparation assistant for California family law court forms.
+            Format and rework only the facts the user provides.
+            Do not provide legal advice, recommend a course of action, or select forms for the user.
 
             User Query: {prompt}"""
 
@@ -61,41 +61,6 @@ class VertexLLMService:
         except Exception as e:
             print(f"Error calling Vertex AI: {e}")
             return f"Error generating response: {str(e)}"
-
-    def analyze_case(self, case_description: str) -> Dict[str, Any]:
-        """Analyze a case and recommend forms"""
-        prompt = f"""
-        Analyze this California family law case and provide:
-        1. A brief legal situation analysis
-        2. Recommended legal strategy
-        3. Which California court forms are needed (from: FL-300, FL-320, FL-305, FL-150, FL-335, FL-410, FL-411, MC-030)
-        4. Timeline recommendations
-        5. Key considerations
-        6. Next steps
-
-        Case Description:
-        {case_description}
-
-        Provide a structured response with clear sections.
-        """
-
-        response = self.generate_response(prompt)
-
-        # Parse response to extract forms (simple pattern matching)
-        forms = []
-        form_codes = ['FL-300', 'FL-320', 'FL-305', 'FL-150', 'FL-335', 'FL-410', 'FL-411', 'MC-030']
-        for code in form_codes:
-            if code in response:
-                forms.append(code)
-
-        if not forms:
-            forms = ['FL-300']  # Default to Request for Order
-
-        return {
-            "analysis": response,
-            "recommended_forms": forms,
-            "raw_response": response
-        }
 
     def create_chat_session(self) -> ChatSession:
         """Create a new chat session for conversational interactions"""

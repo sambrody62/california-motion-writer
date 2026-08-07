@@ -499,3 +499,31 @@ Open items:
 - [ ] Website copy still says paywall gates drafting in places — recheck
       website/ + /sample watermarked packet asset
 - [ ] Demo video recorded now that preview-before-pay landed (website plan)
+
+## S19 — P23 gameplan Wall-1 fix (2026-08-06, branch feat/p23-action-menu)
+Owner chose "action menu" after option comparison (full analysis:
+~/.claude/plans/p23-gate-or-sharded-dove.md). The AI gameplan (story → Case
+Analysis / Recommended Approach / form selection) is the self-audit's worst
+finding; the picking is the advice, so softened wording was rejected.
+- gameplanEnabled() flag (REACT_APP_GAMEPLAN_ENABLED, default OFF) in
+  featureFlags.ts; gameplan code deliberately untouched behind it so the
+  attorney reviews Q6 as built.
+- ActionMenu.tsx: five plain-language situation cards (enforce/change ·
+  change orders · respond FL-320 · emergency · proof of service FL-335),
+  published-info descriptions from FORM_METADATA house copy, every card cites
+  a verified selfhelp.courts.ca.gov URL; user picks the action → existing
+  guided flows.
+- App.tsx: /case/intake renders ActionMenu when flag off (CaseIntake when
+  on); /case/gameplan redirects to /case/intake when off.
+- Dashboard: hero + How-It-Works step 1–2 rewritten ("personalized action
+  plan"/"determines exactly" gone → "You make all the decisions"); resolves
+  the gameplan half of P25.
+- Backend: "legal strategy" stripped from openai/vertex system prompts; dead
+  analyze_case deleted (zero callers); tests/test_llm_prompt_language.py
+  guards at source level.
+Suites: backend 674 passed / 3 xfailed; frontend 355 passed (51 suites);
+CI=false build compiles. Banned-phrase sweep clean outside gated files
+(Terms.tsx hit is the disclaimer side, correct).
+Open items:
+- [ ] Flip REACT_APP_GAMEPLAN_ENABLED=true only after attorney rules on Q6
+- [ ] P25 remainder: BillingCanceled.tsx "subscribe" wording

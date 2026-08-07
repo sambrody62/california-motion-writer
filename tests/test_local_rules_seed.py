@@ -50,6 +50,51 @@ async def test_seed_loads_all_county_rule_files(session_maker):
 
 
 @pytest.mark.asyncio
+async def test_2026_08_06_verification_fixes_present(session_maker):
+    # From legal/county-verification/report/2026-08-06-*: two rules were
+    # silently merged into their predecessors by PDF extraction, three titles
+    # were truncated, and Sacramento's source URL 404s (site restructure).
+    await seed_local_rules(session_maker)
+
+    async with session_maker() as session:
+        async def rule(county, number):
+            return (await session.execute(
+                select(CountyLocalRule).where(
+                    CountyLocalRule.county_name == county,
+                    CountyLocalRule.rule_number == number,
+                )
+            )).scalar_one()
+
+        sd_related = await rule("San Diego", "5.2.4")
+        assert "Related Cases" in sd_related.title
+        sd_adr = await rule("San Diego", "5.2.3")
+        assert "5.2.4" not in sd_adr.text
+
+        la_session_hours = await rule("Los Angeles", "5.3")
+        assert "SESSION HOURS" in la_session_hours.title.upper()
+        la_cover = await rule("Los Angeles", "5.2")
+        assert "SESSION HOURS" not in la_cover.text.upper()
+
+        trc = await rule("San Diego", "5.8.3")
+        assert "Trial Readiness" in trc.title
+
+        la_affidavit = await rule("Los Angeles", "5.17")
+        assert "AF FIDAVIT" not in la_affidavit.title
+        assert "AFFIDAVIT" in la_affidavit.title.upper()
+
+        la_surrogacy = await rule("Los Angeles", "5.27")
+        assert "GESTATIONAL SURROGACY" in la_surrogacy.title.upper()
+
+        sac_rules = (await session.execute(
+            select(CountyLocalRule).where(CountyLocalRule.county_name == "Sacramento")
+        )).scalars().all()
+        assert sac_rules
+        for r in sac_rules:
+            assert "local-rules/docs" not in r.source_url, "dead pre-restructure URL"
+            assert "saccourt.ca.gov" in r.source_url
+
+
+@pytest.mark.asyncio
 async def test_seed_is_idempotent(session_maker):
     await seed_local_rules(session_maker)
     first = await _count(session_maker)

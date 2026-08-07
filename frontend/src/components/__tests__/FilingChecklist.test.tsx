@@ -193,16 +193,16 @@ describe('FilingChecklist', () => {
     const laInfo = makeInfo({
       name: 'Los Angeles',
       courthouse: {
-        name: 'Los Angeles Superior Court - Family Court Division',
+        name: 'Los Angeles Superior Court - Stanley Mosk Courthouse (Family Law)',
         address: '111 North Hill Street, Los Angeles, CA 90012',
       },
-      court_website: 'https://www.lacourt.org',
+      court_website: 'https://www.lacourt.ca.gov',
     });
 
     test('renders Los Angeles courthouse name and address', () => {
       render(<FilingChecklist county="Los Angeles" motionType="RFO" countyInfo={laInfo} />);
 
-      expect(screen.getByText(/Los Angeles Superior Court - Family Court Division/i)).toBeInTheDocument();
+      expect(screen.getByText(/Los Angeles Superior Court - Stanley Mosk Courthouse/i)).toBeInTheDocument();
     });
 
     test('displays filing fee for Los Angeles', () => {

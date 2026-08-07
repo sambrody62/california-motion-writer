@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from unittest.mock import patch
 
 import pytest
+import stripe
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -173,14 +174,18 @@ async def test_checkout_completed_links_and_retrieves(
     }
     with patch("app.services.stripe_service.stripe.Subscription.retrieve") as retrieve, \
          patch("app.services.stripe_service.ensure_installment_schedule") as ensure:
-        retrieve.return_value = _sub_object(sub_id="sub_9")
+        # Live retrieves return SDK objects without a dict interface (stripe>=15)
+        retrieve.return_value = stripe.Subscription.construct_from(
+            _sub_object(sub_id="sub_9"), "sk_test_key"
+        )
         await apply_stripe_event(test_db, event)
 
     row = (await test_db.execute(select(Subscription))).scalar_one()
     assert row.stripe_subscription_id == "sub_9"
     assert row.status == "active"
-    # The $99 installments get capped at 2 right after checkout
-    ensure.assert_called_once_with(retrieve.return_value)
+    # The $99 installments get capped at 2 right after checkout, handed
+    # off as a plain dict so downstream code stays SDK-shape-agnostic
+    ensure.assert_called_once_with(_sub_object(sub_id="sub_9"))
 
 
 async def test_replay_same_event_is_noop(test_db: AsyncSession, test_user: User):

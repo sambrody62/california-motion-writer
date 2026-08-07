@@ -30,10 +30,11 @@ def ensure_installment_schedule(sub_obj: dict) -> None:
     Sync (stripe SDK) — call via asyncio.to_thread.
     """
     schedule_id = sub_obj.get("schedule")
+    # .to_dict(): stripe>=15 SDK objects have no dict interface (.get crashes)
     if schedule_id:
-        schedule = stripe.SubscriptionSchedule.retrieve(schedule_id)
+        schedule = stripe.SubscriptionSchedule.retrieve(schedule_id).to_dict()
     else:
-        schedule = stripe.SubscriptionSchedule.create(from_subscription=sub_obj["id"])
+        schedule = stripe.SubscriptionSchedule.create(from_subscription=sub_obj["id"]).to_dict()
     if schedule.get("end_behavior") == "cancel" and len(schedule.get("phases") or []) >= 2:
         return
 

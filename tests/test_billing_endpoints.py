@@ -4,6 +4,7 @@ Billing endpoints: checkout-session, portal-session, status, verify-session
 from unittest.mock import patch
 
 import pytest
+import stripe
 from httpx import AsyncClient
 from sqlalchemy import select
 
@@ -154,20 +155,27 @@ async def test_verify_session_syncs_subscription(client_with_db, monkeypatch):
     user_id = await _user_id(session_maker)
     with patch("app.services.stripe_service.stripe.checkout.Session.retrieve") as ses, \
          patch("app.services.stripe_service.stripe.Subscription.retrieve") as sub:
-        ses.return_value = {
-            "id": "cs_1",
-            "customer": "cus_1",
-            "subscription": "sub_1",
-            "client_reference_id": user_id,
-        }
-        sub.return_value = {
-            "id": "sub_1",
-            "customer": "cus_1",
-            "status": "active",
-            "current_period_end": 1893456000,
-            "cancel_at_period_end": False,
-            "items": {"data": [{"price": {"id": "price_test"}}]},
-        }
+        # Live retrieves return SDK objects without a dict interface (stripe>=15)
+        ses.return_value = stripe.checkout.Session.construct_from(
+            {
+                "id": "cs_1",
+                "customer": "cus_1",
+                "subscription": "sub_1",
+                "client_reference_id": user_id,
+            },
+            "sk_test_key",
+        )
+        sub.return_value = stripe.Subscription.construct_from(
+            {
+                "id": "sub_1",
+                "customer": "cus_1",
+                "status": "active",
+                "current_period_end": 1893456000,
+                "cancel_at_period_end": False,
+                "items": {"data": [{"price": {"id": "price_test"}}]},
+            },
+            "sk_test_key",
+        )
         response = await client.post(
             "/api/v1/billing/verify-session", headers=headers, json={"session_id": "cs_1"}
         )
@@ -182,7 +190,9 @@ async def test_verify_session_rejects_foreign_session(client_with_db, monkeypatc
     client, _ = client_with_db
     headers = await _register_and_login(client)
     with patch("app.services.stripe_service.stripe.checkout.Session.retrieve") as ses:
-        ses.return_value = {"id": "cs_1", "client_reference_id": "someone-else"}
+        ses.return_value = stripe.checkout.Session.construct_from(
+            {"id": "cs_1", "client_reference_id": "someone-else"}, "sk_test_key"
+        )
         response = await client.post(
             "/api/v1/billing/verify-session", headers=headers, json={"session_id": "cs_1"}
         )

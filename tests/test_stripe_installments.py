@@ -5,6 +5,7 @@ schedule capped at 2 monthly $99 iterations with end_behavior=cancel.
 from unittest.mock import patch
 
 import pytest
+import stripe
 
 from app.core.config import settings
 from app.services.stripe_installments import ensure_installment_schedule
@@ -24,11 +25,15 @@ def stripe_prices(monkeypatch):
 
 
 def _schedule(end_behavior="release", phases=None):
-    return {
-        "id": "sub_sched_1",
-        "end_behavior": end_behavior,
-        "phases": phases if phases is not None else [PHASE_0],
-    }
+    # Live create/retrieve return SDK objects without a dict interface (stripe>=15)
+    return stripe.SubscriptionSchedule.construct_from(
+        {
+            "id": "sub_sched_1",
+            "end_behavior": end_behavior,
+            "phases": phases if phases is not None else [PHASE_0],
+        },
+        "sk_test_key",
+    )
 
 
 def test_creates_and_caps_schedule_for_fresh_subscription(stripe_prices):

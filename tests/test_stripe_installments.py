@@ -57,7 +57,10 @@ def test_creates_and_caps_schedule_for_fresh_subscription(stripe_prices):
             "end_date": PHASE_0["end_date"],
             "trial_end": TRIAL_END,
         },
-        {"items": [{"price": "price_test", "quantity": 1}], "iterations": 2},
+        {
+            "items": [{"price": "price_test", "quantity": 1}],
+            "duration": {"interval": "month", "interval_count": 2},
+        },
     ]
 
 
@@ -70,7 +73,10 @@ def test_already_capped_schedule_is_noop(stripe_prices):
     ) as create, patch(
         "app.services.stripe_installments.stripe.SubscriptionSchedule.modify"
     ) as modify:
-        retrieve.return_value = _schedule("cancel", [PHASE_0, {"iterations": 2}])
+        # Stored schedules come back with computed dates, never request-only params
+        retrieve.return_value = _schedule(
+            "cancel", [PHASE_0, {"start_date": TRIAL_END, "end_date": TRIAL_END + 5184000}]
+        )
         ensure_installment_schedule({"id": "sub_9", "schedule": "sub_sched_1"})
 
     create.assert_not_called()

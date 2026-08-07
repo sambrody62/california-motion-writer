@@ -250,11 +250,42 @@ async def test_schedule_completed_unknown_customer_tolerated(
     assert (await test_db.execute(select(Subscription))).scalar_one_or_none() is None
 
 
-async def test_schedule_completed_stale_event_skipped(test_db: AsyncSession, test_user: User):
-    await _make_row(test_db, test_user, status="active", last_event_created=900)
+async def test_schedule_completed_after_newer_event_still_marks_paid(
+    test_db: AsyncSession, test_user: User
+):
+    # The schedule's own cancel emits subscription.deleted with a newer
+    # timestamp; if it lands first, the "stale" completed event must still
+    # set paid_in_full (monotonic) — only the ordering counter is untouched
+    await _make_row(test_db, test_user, status="canceled", last_event_created=900)
     await apply_stripe_event(test_db, _schedule_event(created=800))
     row = (await test_db.execute(select(Subscription))).scalar_one()
-    assert not row.paid_in_full
+    assert row.paid_in_full is True
+    assert row.last_event_created == 900
+
+
+async def test_stale_checkout_replay_still_caps_installments(
+    test_db: AsyncSession, test_user: User, stripe_key
+):
+    # A failed checkout.session.completed delivery is retried after newer
+    # subscription events land; the idempotent cap must still run, while the
+    # stale snapshot is skipped
+    await _make_row(test_db, test_user, status="active", last_event_created=500)
+    event = {
+        "type": "checkout.session.completed",
+        "created": 400,
+        "data": {"object": {"id": "cs_1", "customer": "cus_1", "subscription": "sub_9"}},
+    }
+    with patch("app.services.stripe_service.stripe.Subscription.retrieve") as retrieve, \
+         patch("app.services.stripe_service.ensure_installment_schedule") as ensure:
+        retrieve.return_value = stripe.Subscription.construct_from(
+            _sub_object(sub_id="sub_9", status="trialing"), "sk_test_key"
+        )
+        await apply_stripe_event(test_db, event)
+
+    row = (await test_db.execute(select(Subscription))).scalar_one()
+    ensure.assert_called_once_with(_sub_object(sub_id="sub_9", status="trialing"))
+    assert row.status == "active"  # stale snapshot not applied
+    assert row.last_event_created == 500
 
 
 async def test_period_end_item_level_fallback(test_db: AsyncSession, test_user: User):

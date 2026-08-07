@@ -177,25 +177,27 @@ async def apply_stripe_event(db: AsyncSession, event: dict) -> None:
         if row is None:
             logger.warning("Stripe checkout completed for unknown customer %s", obj.get("customer"))
             return
-        if _is_stale(row, event_created):
-            return
         subscription_id = obj.get("subscription")
         sub_obj = None
         if subscription_id:
-            row.stripe_subscription_id = subscription_id
             _stripe_ready()
             # Live retrieve is always-current, immune to event ordering.
             # .to_dict(): stripe>=15 SDK objects have no dict interface
             sub_obj = (
                 await asyncio.to_thread(stripe.Subscription.retrieve, subscription_id)
             ).to_dict()
-            _apply_snapshot(row, sub_obj)
-        row.last_event_created = event_created
-        await db.commit()
+        if not _is_stale(row, event_created):
+            if subscription_id:
+                row.stripe_subscription_id = subscription_id
+            if sub_obj:
+                _apply_snapshot(row, sub_obj)
+            row.last_event_created = event_created
+            await db.commit()
         if sub_obj:
-            # After the snapshot lands: cap billing at the 2 installments.
-            # A failure here 500s the webhook; Stripe retries and the
-            # equal-created replay passes the stale guard and re-runs this.
+            # Cap billing at the 2 installments on EVERY delivery, stale or
+            # not: a failed first delivery gets retried after newer
+            # subscription events land, and the idempotent cap must still
+            # run then. A failure here 500s the webhook so Stripe retries.
             await asyncio.to_thread(ensure_installment_schedule, sub_obj)
     elif event_type in (
         "customer.subscription.created",
@@ -213,15 +215,16 @@ async def apply_stripe_event(db: AsyncSession, event: dict) -> None:
         await db.commit()
     elif event_type == "subscription_schedule.completed":
         # All installments paid ($499 + 2×$99) — access stays on even though
-        # the schedule cancels the underlying subscription
+        # the schedule cancels the underlying subscription. paid_in_full is
+        # monotonic, so no stale guard: the schedule's own near-simultaneous
+        # subscription.deleted event must not block it.
         row = await _get_by_customer(db, obj.get("customer"))
         if row is None:
             logger.warning("Stripe schedule completed for unknown customer %s", obj.get("customer"))
             return
-        if _is_stale(row, event_created):
-            return
         row.paid_in_full = True
-        row.last_event_created = event_created
+        if not _is_stale(row, event_created):
+            row.last_event_created = event_created
         await db.commit()
         logger.info("Customer %s paid in full — permanent entitlement", obj.get("customer"))
     elif event_type == "invoice.payment_failed":

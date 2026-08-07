@@ -128,8 +128,9 @@ export const Dashboard: React.FC = () => {
             Prepare Your California Family Court Documents
           </h2>
           <p className="text-xl text-gray-600 max-w-3xl mx-auto mb-8">
-            Tell us about your family law situation and we'll build a personalized action plan,
-            identify which California court forms you need, and help you fill them out correctly.
+            Choose what you need to do, and we'll help you prepare California court forms
+            correctly — with plain-language explanations from published court information.
+            You make all the decisions.
           </p>
 
           <button
@@ -164,9 +165,10 @@ export const Dashboard: React.FC = () => {
               <div className="bg-primary-100 p-3 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
                 <span className="text-2xl font-bold text-primary-600">1</span>
               </div>
-              <h4 className="text-lg font-medium text-gray-900 mb-2">Explain Your Case</h4>
+              <h4 className="text-lg font-medium text-gray-900 mb-2">Pick Your Situation</h4>
               <p className="text-gray-600">
-                Tell us about your family law situation, what you want to achieve, and any existing orders or issues.
+                Choose what you need to do from a plain-language menu, with descriptions drawn
+                from published California court information.
               </p>
             </div>
 
@@ -174,9 +176,10 @@ export const Dashboard: React.FC = () => {
               <div className="bg-primary-100 p-3 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
                 <span className="text-2xl font-bold text-primary-600">2</span>
               </div>
-              <h4 className="text-lg font-medium text-gray-900 mb-2">Get Your Action Plan</h4>
+              <h4 className="text-lg font-medium text-gray-900 mb-2">Answer Guided Questions</h4>
               <p className="text-gray-600">
-                Our AI creates a personalized action plan and determines exactly which California forms you need.
+                Work through step-by-step questions at your own pace — your answers fill out the
+                court forms.
               </p>
             </div>
 

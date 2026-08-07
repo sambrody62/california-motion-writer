@@ -164,10 +164,32 @@ describe('Dashboard', () => {
 
     await waitFor(() => {
       expect(screen.getByText('How It Works')).toBeInTheDocument();
-      expect(screen.getByText('Explain Your Case')).toBeInTheDocument();
-      expect(screen.getByText('Get Your Action Plan')).toBeInTheDocument();
+      expect(screen.getByText('Pick Your Situation')).toBeInTheDocument();
+      expect(screen.getByText('Answer Guided Questions')).toBeInTheDocument();
       expect(screen.getByText('File Your Forms')).toBeInTheDocument();
     });
+  });
+
+  test('never claims the software plans the case or picks forms (P23 red-flag 1)', async () => {
+    renderWithRouter(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText('How It Works')).toBeInTheDocument();
+    });
+
+    expect(screen.queryByText(/personalized action plan/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/determines exactly/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Get Your Action Plan/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/our AI creates/i)).not.toBeInTheDocument();
+  });
+
+  test('hero copy says the user chooses and the software prepares', async () => {
+    renderWithRouter(<Dashboard />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/You make all the decisions/i)).toBeInTheDocument();
+    });
+    expect(screen.getAllByText(/Choose what you need to do/i).length).toBeGreaterThan(0);
   });
 
   test('shows empty state when no motions exist', async () => {

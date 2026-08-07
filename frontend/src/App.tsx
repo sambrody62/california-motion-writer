@@ -11,7 +11,9 @@ import { MotionFlowSelector } from './components/motion/MotionFlowSelector';
 import { FormFlowSelector } from './components/forms/FormFlowSelector';
 import { CaseIntake } from './components/case/CaseIntake';
 import { GameplanCreation } from './components/case/GameplanCreation';
+import { ActionMenu } from './components/case/ActionMenu';
 import { FormExecution } from './components/case/FormExecution';
+import { gameplanEnabled } from './utils/featureFlags';
 import { PrivateRoute } from './components/PrivateRoute';
 import { EmergencyHelp } from './components/emergency/EmergencyHelp';
 import { ViolationIntake } from './components/violation/ViolationIntake';
@@ -51,21 +53,27 @@ function App() {
               </PrivateRoute>
             }
           />
-          {/* New case-first flow */}
+          {/* Case-first flow. The AI gameplan (story -> personalized plan) is
+              gated off pending attorney review of UPL Q6; the ActionMenu
+              (published info, user picks the action) takes its place. */}
           <Route
             path="/case/intake"
             element={
               <PrivateRoute>
-                <CaseIntake />
+                {gameplanEnabled() ? <CaseIntake /> : <ActionMenu />}
               </PrivateRoute>
             }
           />
           <Route
             path="/case/gameplan"
             element={
-              <PrivateRoute>
-                <GameplanCreation />
-              </PrivateRoute>
+              gameplanEnabled() ? (
+                <PrivateRoute>
+                  <GameplanCreation />
+                </PrivateRoute>
+              ) : (
+                <Navigate to="/case/intake" replace />
+              )
             }
           />
           <Route

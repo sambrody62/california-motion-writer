@@ -18,6 +18,9 @@ from app.models.county import CountyFilingInfo
 logger = logging.getLogger(__name__)
 
 VERIFY_WITH_COURT_DISCLAIMER = (
+    "Requests that modify or enforce a custody or visitation order pay an "
+    "additional $25 surcharge (Gov. Code § 70678) on top of the $60 motion "
+    "fee — $85 total. "
     "Please verify with your local court as fees may change. "
     "Call or visit the courthouse for current rates."
 )
@@ -57,7 +60,9 @@ CONFIDENTIAL_MEDIATION = (
 )
 
 
-def _process_steps(court_website: str, mediation_description: str) -> list:
+def _process_steps(
+    court_website: str, mediation_description: str, filing_note: str = ""
+) -> list:
     """Statewide RFO baseline with the county's mediation step spliced in."""
     statewide = [SELF_HELP_URL]
     county = [court_website, SELF_HELP_URL]
@@ -66,7 +71,8 @@ def _process_steps(court_website: str, mediation_description: str) -> list:
             "order": 1,
             "title": "File your Request for Order (FL-300)",
             "description": "File your motion at the clerk's office. The clerk "
-                           "assigns your hearing date and stamps your copies.",
+                           "assigns your hearing date and stamps your copies."
+                           + filing_note,
             "timing": "Start of the process",
             "condition": None,
             "sources": statewide,
@@ -127,6 +133,8 @@ def _county(
     mediation_model: str,
     additional_courthouses: list = (),
     local_rules_note: str = LOCAL_RULES_NOTE,
+    efiling_note: str = EFILING_CHECK_NOTE,
+    filing_note: str = "",
 ) -> dict:
     mediation_description = (
         RECOMMENDING_MEDIATION if mediation_model == "recommending"
@@ -146,14 +154,18 @@ def _county(
         "service_deadline": SERVICE_DEADLINE_TEXT,
         "court_website": court_website,
         "local_rules_note": local_rules_note,
-        "efiling_note": EFILING_CHECK_NOTE,
+        "efiling_note": efiling_note,
         "mediation_model": mediation_model,
-        "process_steps": _process_steps(court_website, mediation_description),
+        "process_steps": _process_steps(
+            court_website, mediation_description, filing_note
+        ),
         "process_steps_verified": False,
         "verified": False,
     }
 
 
+# Addresses, notes, and county specifics verified against live official
+# sources 2026-08-06 — legal/county-verification/report/2026-08-06-summary.md
 COUNTY_SEED_DATA = [
     _county(
         "San Diego",
@@ -166,12 +178,17 @@ COUNTY_SEED_DATA = [
             {"name": "North County Division", "address": "325 S. Melrose Dr., Vista, CA 92081"},
             {"name": "South County Division", "address": "500 3rd Ave., Chula Vista, CA 91910"},
         ],
+        local_rules_note=LOCAL_RULES_NOTE + (
+            " Your ZIP code determines which of San Diego's four family law "
+            "divisions you must file in (Local Rule 5.1.5; see court list "
+            "ADM-254)."
+        ),
     ),
     _county(
         "Los Angeles",
-        "Los Angeles Superior Court - Family Court Division",
+        "Los Angeles Superior Court - Stanley Mosk Courthouse (Family Law)",
         "111 North Hill Street, Los Angeles, CA 90012",
-        "https://www.lacourt.org",
+        "https://www.lacourt.ca.gov",
         "confidential",
         local_rules_note=LOCAL_RULES_NOTE + (
             " Los Angeles County has multiple family law courthouses — confirm "
@@ -180,25 +197,45 @@ COUNTY_SEED_DATA = [
     ),
     _county(
         "Orange",
-        "Orange County Superior Court - Family Court Division",
-        "700 Civic Center Drive West, Santa Ana, CA 92701",
+        "Orange County Superior Court - Lamoreaux Justice Center (Family Law)",
+        "341 The City Drive South, Orange, CA 92868",
         "https://www.occourts.org",
         # OC local rule 703: "Mediations are confidential."
         "confidential",
     ),
     _county(
         "Riverside",
-        "Riverside County Superior Court - Family Court Division",
-        "4050 Main Street, Riverside, CA 92501",
+        "Riverside Family Law Courthouse (Riverside Superior Court)",
+        "4175 Main Street, Riverside, CA 92501",
         "https://www.riverside.courts.ca.gov",
         "recommending",
+        additional_courthouses=[
+            {"name": "Menifee Justice Center (Mid-County)", "address": "27401 Menifee Center Drive, Menifee, CA 92584"},
+            {"name": "Larson Justice Center (Desert)", "address": "46-200 Oasis Street, Indio, CA 92201"},
+            {"name": "Blythe Court", "address": "265 N. Broadway, Blythe, CA 92225"},
+        ],
+        local_rules_note=LOCAL_RULES_NOTE + (
+            " Your ZIP code determines which Riverside courthouse you must "
+            "file in (Local Rule 5101 and the court's where-to-file "
+            "administrative order)."
+        ),
     ),
     _county(
         "Sacramento",
-        "Sacramento County Superior Court - Family Court Division",
-        "813 6th Street, Sacramento, CA 95814",
+        "William R. Ridgeway Family Relations Courthouse (Sacramento Superior Court)",
+        "3341 Power Inn Road, Sacramento, CA 95826",
         "https://www.saccourt.ca.gov",
         "recommending",
+        efiling_note=(
+            "Sacramento does not offer e-filing for family law. File in "
+            "person, by mail, or via the court's drop box at the Family "
+            "Relations Courthouse."
+        ),
+        filing_note=(
+            " In Sacramento, requests involving custody or visitation are "
+            "filed with the clerk in the Office of Family Court Services "
+            "(Room 104) and must include local form ME-811."
+        ),
     ),
 ]
 

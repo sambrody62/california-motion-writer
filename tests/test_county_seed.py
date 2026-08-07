@@ -61,6 +61,67 @@ async def test_seed_inserts_five_counties(session_maker):
 
 
 @pytest.mark.asyncio
+async def test_courthouse_addresses_match_2026_08_06_verification(session_maker):
+    # Verified against live court sources 2026-08-06
+    # (legal/county-verification/report/): three counties pointed at buildings
+    # that do not accept family law filings.
+    await seed_county_filing_info(session_maker)
+    counties = await _all_counties(session_maker)
+
+    sac = counties["Sacramento"]
+    assert "Ridgeway" in sac.courthouse_name
+    assert "3341 Power Inn Road" in sac.courthouse_address
+
+    oc = counties["Orange"]
+    assert "Lamoreaux" in oc.courthouse_name
+    assert "341 The City Drive South" in oc.courthouse_address
+
+    riv = counties["Riverside"]
+    assert "Family Law Courthouse" in riv.courthouse_name
+    assert "4175 Main Street" in riv.courthouse_address
+    branch_names = " ".join(c["name"] for c in riv.additional_courthouses)
+    assert "Menifee" in branch_names
+    assert "Larson" in branch_names
+    assert "Blythe" in branch_names
+
+    la = counties["Los Angeles"]
+    assert "Stanley Mosk" in la.courthouse_name
+    assert "111 North Hill Street" in la.courthouse_address
+    assert la.court_website == "https://www.lacourt.ca.gov"
+
+
+@pytest.mark.asyncio
+async def test_fee_disclaimer_discloses_custody_surcharge(session_maker):
+    # GC 70678 adds $25 to motions modifying/enforcing custody or visitation
+    # ($85 total) — the product's core use case. Statewide, so every county.
+    await seed_county_filing_info(session_maker)
+    counties = await _all_counties(session_maker)
+    for county in counties.values():
+        assert county.filing_fee_amount == 60
+        assert "$25" in county.filing_fee_disclaimer
+        assert "70678" in county.filing_fee_disclaimer
+
+
+@pytest.mark.asyncio
+async def test_county_specific_filing_guidance(session_maker):
+    await seed_county_filing_info(session_maker)
+    counties = await _all_counties(session_maker)
+
+    # Venue is assigned by ZIP code in these counties — the location list is
+    # not a free choice.
+    assert "ZIP" in counties["San Diego"].local_rules_note
+    assert "ZIP" in counties["Riverside"].local_rules_note
+
+    # Sacramento: no family law e-filing; custody RFOs file in Room 104 with
+    # local form ME-811 (Local Rule 5.15(A)).
+    sac = counties["Sacramento"]
+    assert "does not offer e-filing" in sac.efiling_note
+    step1 = sac.process_steps[0]["description"]
+    assert "Room 104" in step1
+    assert "ME-811" in step1
+
+
+@pytest.mark.asyncio
 async def test_seed_is_idempotent(session_maker):
     await seed_county_filing_info(session_maker)
     await seed_county_filing_info(session_maker)

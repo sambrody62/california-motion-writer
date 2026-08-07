@@ -130,3 +130,5 @@ docker-volumes/
 
 # Evidence file uploads (local dev storage)
 uploads/
+# Machine-local Claude Code config
+.claude/

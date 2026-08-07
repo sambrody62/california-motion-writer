@@ -61,7 +61,10 @@ CONFIDENTIAL_MEDIATION = (
 
 
 def _process_steps(
-    court_website: str, mediation_description: str, filing_note: str = ""
+    court_website: str,
+    mediation_description: str,
+    filing_note: str = "",
+    mediation_note: str = "",
 ) -> list:
     """Statewide RFO baseline with the county's mediation step spliced in."""
     statewide = [SELF_HELP_URL]
@@ -90,7 +93,7 @@ def _process_steps(
         {
             "order": 3,
             "title": "Child custody mediation / counseling",
-            "description": mediation_description,
+            "description": mediation_description + mediation_note,
             "timing": "Before your hearing — scheduling varies by county",
             "condition": "custody_visitation",
             "sources": county,
@@ -135,6 +138,7 @@ def _county(
     local_rules_note: str = LOCAL_RULES_NOTE,
     efiling_note: str = EFILING_CHECK_NOTE,
     filing_note: str = "",
+    mediation_note: str = "",
 ) -> dict:
     mediation_description = (
         RECOMMENDING_MEDIATION if mediation_model == "recommending"
@@ -157,7 +161,7 @@ def _county(
         "efiling_note": efiling_note,
         "mediation_model": mediation_model,
         "process_steps": _process_steps(
-            court_website, mediation_description, filing_note
+            court_website, mediation_description, filing_note, mediation_note
         ),
         "process_steps_verified": False,
         "verified": False,
@@ -182,6 +186,11 @@ COUNTY_SEED_DATA = [
             " Your ZIP code determines which of San Diego's four family law "
             "divisions you must file in (Local Rule 5.1.5; see court list "
             "ADM-254)."
+        ),
+        filing_note=(
+            " In San Diego, requests involving custody or visitation must "
+            "include the Family Court Services Screening Form (SDSC Form "
+            "#FCS-046), filed together with your FL-300 (Local Rule 5.5.4)."
         ),
     ),
     _county(
@@ -218,6 +227,11 @@ COUNTY_SEED_DATA = [
             " Your ZIP code determines which Riverside courthouse you must "
             "file in (Local Rule 5101 and the court's where-to-file "
             "administrative order)."
+        ),
+        mediation_note=(
+            " Riverside requires a mandatory online Parent Orientation class "
+            "before your counseling appointment (Local Rule 5155(I)) — bring "
+            "your certificate of completion."
         ),
     ),
     _county(

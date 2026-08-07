@@ -122,6 +122,25 @@ async def test_county_specific_filing_guidance(session_maker):
 
 
 @pytest.mark.asyncio
+async def test_mandatory_local_forms_in_process_steps(session_maker):
+    # San Diego Local Rule 5.5.4(B): the FCS Screening Form (SDSC #FCS-046)
+    # must be filed WITH any custody/visitation RFO. Riverside Local Rule
+    # 5155(I): mandatory online Parent Orientation class before the CCRC
+    # appointment. Verified 2026-08-06 (legal/county-verification/report/).
+    await seed_county_filing_info(session_maker)
+    counties = await _all_counties(session_maker)
+
+    sd_step1 = counties["San Diego"].process_steps[0]["description"]
+    assert "FCS-046" in sd_step1
+
+    riv_step3 = next(
+        step for step in counties["Riverside"].process_steps
+        if step["condition"] == "custody_visitation"
+    )
+    assert "Parent Orientation" in riv_step3["description"]
+
+
+@pytest.mark.asyncio
 async def test_seed_is_idempotent(session_maker):
     await seed_county_filing_info(session_maker)
     await seed_county_filing_info(session_maker)
